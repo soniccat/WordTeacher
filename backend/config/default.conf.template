@@ -158,6 +158,9 @@ server {
         autoindex on;
     }
 
+    location /wt/delete-account {
+    }
+
     location /audio/ {
     }
 

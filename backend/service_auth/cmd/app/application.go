@@ -23,6 +23,7 @@ type application struct {
 	// userRepository *storage.UserRepository
 	authorizer     *authorizer.Service
 	tokenRefresher *token_refresher.Service
+	userResolver   *user_provider.Service
 }
 
 func createApplication(
@@ -59,6 +60,7 @@ func createApplication(
 	)
 	userResolver := user_provider.New(app.logger, config.GoogleConfig, config.VKIDConfig, config.YandexIdConfig, config.TelegramConfig, userRepository)
 
+	app.userResolver = userResolver
 	app.authorizer = authorizer.New(
 		userResolver,
 		userRepository,

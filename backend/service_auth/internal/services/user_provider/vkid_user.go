@@ -28,8 +28,9 @@ func (s *Service) VKUser(
 	token string,
 	deviceType string,
 ) (*service_models.UserWithNetwork, error) {
-	if deviceType != tools.DeviceTypeAndroid {
-		return nil, logger.Error(ctx, "VKID is supported only in android")
+	// desktop deviceType is used by the web account deletion page, which obtains tokens via web OAuth flows
+	if deviceType != tools.DeviceTypeAndroid && deviceType != tools.DeviceTypeDesktop {
+		return nil, logger.Error(ctx, "VKID is not supported for deviceType "+deviceType)
 	}
 
 	url, err := url.Parse("https://api.vk.com/method/secure.checkToken")

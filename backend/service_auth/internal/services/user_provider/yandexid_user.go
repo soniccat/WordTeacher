@@ -21,8 +21,9 @@ func (s *Service) YandexUser(
 	token string,
 	deviceType string,
 ) (*service_models.UserWithNetwork, error) {
-	if deviceType != tools.DeviceTypeAndroid {
-		return nil, logger.Error(ctx, "YandexId is supported only in android")
+	// desktop deviceType is used by the web account deletion page, which obtains tokens via web OAuth flows
+	if deviceType != tools.DeviceTypeAndroid && deviceType != tools.DeviceTypeDesktop {
+		return nil, logger.Error(ctx, "YandexId is not supported for deviceType "+deviceType)
 	}
 
 	url, err := url.Parse("https://login.yandex.ru/info")
