@@ -9,7 +9,6 @@ import (
 	"service_auth/internal/service_models"
 	"strconv"
 	"time"
-	"tools"
 	"tools/logger"
 )
 
@@ -29,7 +28,8 @@ func (s *Service) VKUser(
 	deviceType string,
 ) (*service_models.UserWithNetwork, error) {
 	// desktop deviceType is used by the web account deletion page, which obtains tokens via web OAuth flows
-	if deviceType != tools.DeviceTypeAndroid && deviceType != tools.DeviceTypeDesktop {
+	accessToken := s.vkIdConfig.AccessTokenByPlatform(deviceType)
+	if accessToken == nil {
 		return nil, logger.Error(ctx, "VKID is not supported for deviceType "+deviceType)
 	}
 
@@ -40,7 +40,7 @@ func (s *Service) VKUser(
 	values := url.Query()
 	values.Add("token", token)
 	values.Add("v", "5.199")
-	values.Add("access_token", s.vkIdConfig.AccessToken)
+	values.Add("access_token", *accessToken)
 	url.RawQuery = values.Encode()
 
 	r, err := http.NewRequest("GET", url.String(), nil)

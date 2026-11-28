@@ -1,5 +1,7 @@
 package service_models
 
+import "tools"
+
 type Configs struct {
 	GoogleConfig   GoogleConfig
 	VKIDConfig     VKIDConfig
@@ -13,7 +15,18 @@ type GoogleConfig struct {
 }
 
 type VKIDConfig struct {
-	AccessToken string `json:"accessToken"`
+	AndroidAccessToken string `json:"androidAccessToken"`
+	DesktopAccessToken string `json:"desktopAccessToken"`
+}
+
+func (vk *VKIDConfig) AccessTokenByPlatform(platform string) *string {
+	if platform == tools.DeviceTypeAndroid {
+		return &vk.AndroidAccessToken
+	}
+	if platform == tools.DeviceTypeDesktop {
+		return &vk.DesktopAccessToken
+	}
+	return nil
 }
 
 type YandexIdConfig struct {
