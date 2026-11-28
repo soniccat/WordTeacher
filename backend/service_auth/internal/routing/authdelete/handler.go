@@ -136,7 +136,7 @@ func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
 	// userWithNetwork.User - nil if the user doesn't exist, there is nothing to delete
 	// userWithNetwork.Network.NetworkUserId - the id of the user in the social network
 
-	h.Logger.Debug(ctx, "deleteHandler: user is "+userId+" network is "+networkType)
+	h.Logger.Info(ctx, "deleteHandler: user is "+userId+" network is "+networkType)
 
 	response := Response{
 		User: ResponseUser{
