@@ -22,7 +22,7 @@ export const config = {
 
   vk: {
     /** VK ID client (app) id (VKIDClientID from android_app/vk.properties) */
-    clientId: import.meta.env.VITE_VK_CLIENT_ID ?? '51867938',
+    clientId: import.meta.env.VITE_VK_CLIENT_ID ?? '54928847',
     authorizeUrl: import.meta.env.VITE_VK_AUTHORIZE_URL ?? 'https://id.vk.ru/authorize',
     tokenUrl: import.meta.env.VITE_VK_TOKEN_URL ?? 'https://id.vk.ru/oauth2/auth',
   },
