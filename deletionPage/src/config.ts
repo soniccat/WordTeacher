@@ -10,7 +10,7 @@ export const config = {
      */
     clientId:
       import.meta.env.VITE_GOOGLE_CLIENT_ID ??
-      '166526384655-9ji25ddl02vg3d91g8vc2tbvbupl6o3k.apps.googleusercontent.com',
+      '435809636010-8kf32mn6jdokebe03cd9g8p2giudiq1c.apps.googleusercontent.com',
     scriptUrl: 'https://accounts.google.com/gsi/client',
   },
 
