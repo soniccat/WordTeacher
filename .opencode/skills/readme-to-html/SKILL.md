@@ -49,7 +49,8 @@ assets except the images. The page must open via `file://` with relative paths o
 | each `##` section | `<section class="card">` with `<h2>` |
 | lists | `<ul>` with `<strong>` term names |
 | image table | `.screens` grid with `<figure>`/`<figcaption>` |
-| last | `footer.footer` with site name + app store link |
+| last content card | `<section class="card">` with `.source-link`: GitHub mark SVG + link to https://github.com/soniccat/WordTeacher/ and the text "Source code is available on GitHub" |
+| last | `footer.footer` with site name + app store links |
 
 ## Style
 

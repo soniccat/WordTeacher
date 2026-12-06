@@ -162,6 +162,10 @@ server {
         return 301 /wt/;
     }
 
+    location /wt/ {
+        try_files $uri $uri/ =404;
+    }
+
     location /wt/delete-account {
     }
 
