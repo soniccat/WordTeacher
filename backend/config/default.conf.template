@@ -158,7 +158,7 @@ server {
         autoindex on;
     }
 
-    location / {
+    location = / {
         return 301 /wt/;
     }
 
