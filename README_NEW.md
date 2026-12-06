@@ -25,7 +25,7 @@ Word Teacher schedules each card at increasing intervals and shows a word exactl
 
 ## Read & Learn
 
-![Home screen](./docs/screens/home.jpg)
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/home.jpg" />
 
 Open the Home screen to discover recent articles and new card sets shared by other users — pick what you find interesting and save it for offline learning. The Home screen also gathers your own card sets and the articles you have started but not finished, so you can jump right back in.
 
@@ -33,9 +33,9 @@ While reading, tap any unfamiliar word to create your own card set, or tap a hig
 
 ## Three types of exercises
 
-![Test exercise](./docs/screens/learning-test.jpg)
-![Find the Match exercise](./docs/screens/learning-match.jpg)
-![Typing exercise](./docs/screens/learning-typing.jpg)
+|   |   | |
+|-----:|-----------|--|
+| <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-test.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-match.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-typing.jpg" /> |
 
 * **Test** — choose the correct definition from four options.
 * **Find the Match** — sentences with gaps are provided alongside words. Select the correct word to fill the gap.
@@ -49,20 +49,21 @@ Most words and phrases come with audio pronunciations. After you type a correct 
 
 ## Smart highlighting
 
-![Article with highlighted phrases and a word definition](./docs/screens/article.jpg)
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/article.jpg" />
 
 The app automatically highlights popular phrases, phrasal verbs, and idioms in articles. Tap on any highlighted phrase to see a detailed explanation with examples. Misspelled a word in search? You will see a corrected option.
 
 ## Card Sets: discover, create, and share
 
-![Pre-made card sets](./docs/screens/cardsets-explore.jpg)
-![Your card sets with progress](./docs/screens/cardsets-progress.jpg)
+| Pre-made card sets | Your card sets with progress |
+|-----:|-----------|
+| <img width="256" height="455" alt="wordteaher" src="./docs/screens/cardsets-explore.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/cardsets-progress.jpg" /> |
 
 Browse pre-made card sets and find them by tags, or create and share your own. Tags appear on the main screen and in search, making it easy to find exactly what you want to learn. See word counts at a glance, edit tags on the card set editing screen, and even delete a card while learning. New card sets are added regularly — stay tuned.
 
 ## Dictionaries
 
-![Word definitions](./docs/screens/definitions.jpg)
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/definitions.jpg" />
 
 * Import your textual DSL dictionary in dsl, dsl.dz, and dsl.gz formats (UTF-16 and gzip encodings supported). Its content appears in word definitions, and its phrases are automatically highlighted in articles. Parts of speech and labels are imported automatically.
 * Download DSL dictionaries directly from the Settings screen — more dictionaries are coming soon.
@@ -80,6 +81,8 @@ Sign in with Google, Yandex ID, VK ID, or Telegram to keep your card sets synchr
 * Modern edge-to-edge design with dark mode, smooth animations, and helpful hints on the main screens.
 
 ## Technical documentation
+
+![logo](./docs/images/tech-stack.jpg)
 
 * [Android app](docs/android.md) — project structure of the mobile app, with details in [features](docs/features.md), [repositories](docs/repositories.md), [workers](docs/workers.md) and the [local database](docs/database.md).
 * [Backend](docs/backend.md) — how the self-hosted backend is organized, per-microservice details, [MongoDB collections](docs/backend.md#data-storage) and the [public API reference](docs/api.md).
