@@ -44,6 +44,7 @@ assets except the images. The page must open via `file://` with relative paths o
 | Markdown | HTML |
 | -------- | ---- |
 | `# Title` + first paragraph | `header.header`: `<img class="logo">`, `<h1>`, `p.lead` |
+| (not in README) | store badges row + "Also available in…" note, see below |
 | intro list ("project consists of…") | first `<section class="card card-muted">` + `p.note` |
 | each `##` section | `<section class="card">` with `<h2>` |
 | lists | `<ul>` with `<strong>` term names |
@@ -60,7 +61,11 @@ Reuse the deletionPage visual language, already baked into `template.html`
   `--radius: 12px`.
 - System font stack, 16px body, line-height 1.55.
 - White `.card` sections with 1px border, 12px radius, subtle shadow, 24px padding.
-- Inline SVG favicon (white "W" on `--accent`, rounded rect).
+- Favicons: real files in `web/images/favicons/` (favicon.ico, favicon-16/32/48.png,
+  apple-touch-icon-180x180.png, android-chrome-192/512.png) plus `web/manifest.webmanifest`
+  referencing the android-chrome icons. Head links use relative paths
+  (`./images/favicons/…`, `./manifest.webmanifest`); `application-name` and
+  `apple-mobile-web-app-title` are "Word Teacher".
 - 480px mobile media query (smaller `h1`, tighter padding).
 
 Do not restyle freely; changes to the look should come from the user.
@@ -81,13 +86,35 @@ otherwise:
 - The "Technical documentation" section is intentionally omitted from the page, and
   `web/images/tech-stack.jpg` is not copied.
 - The intro note is just "This page describes the app features in plain words."
-- The footer links to Google Play:
-  https://play.google.com/store/apps/details?id=com.aglushkov.wordteacher
+- The footer repeats all six store links from the badges row (see the table below) and adds
+  "OPPO App Market" and "Palm Store" as plain text.
+
+## Store badges
+
+Right after the `.lead` paragraph in the header there is a `.store-badges` row of pill links
+(styled like the deletionPage auth buttons) with inline SVG icons, followed by
+`<p class="note stores-note">Also available in OPPO App Market and Palm Store.</p>` — these two
+stores have no links. The badges and their URLs are not in README.md; restore them exactly:
+
+| Store | URL |
+| ----- | --- |
+| Google Play | https://play.google.com/store/apps/details?id=com.aglushkov.wordteacher |
+| AppGallery | https://appgallery.huawei.ru/app/C113083157 |
+| Uptodown | https://word-teacher.en.uptodown.com/android |
+| APKPure | https://apkpure.com/p/com.aglushkov.wordteacher |
+| RuStore | https://www.rustore.ru/catalog/app/com.aglushkov.wordteacher |
+| Appteka | https://appteka.store/app/d26r240733 |
+
+Icons: Google Play is the four-color flat triangle; RuStore and Appteka use their real logo
+paths; AppGallery is the red squircle with the white smile; Uptodown is the cerulean tile with a
+white down arrow; APKPure is the blue tile with a white "A". Copy all SVG markup verbatim from
+`template.html` — do not redraw them.
 
 ## Verification checklist
 
 - `grep` for `\.md` in `web/index.html` — no matches.
 - Every `./images/...` referenced by the HTML exists in `web/images/`, and no unused files remain
-  there.
+  there (favicon assets under `web/images/favicons/` are all referenced by the head or the
+  manifest; `web/manifest.webmanifest` exists).
 - Section count matches the README (minus omitted sections); anchors resolve.
 - The page renders from `file://` without a server.

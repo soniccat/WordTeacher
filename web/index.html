@@ -8,10 +8,18 @@
     name="description"
     content="Word Teacher is your personal English vocabulary tutor. Read real articles, tap the words you don't know, and turn them into card sets you will actually remember."
   />
-  <link
-    rel="icon"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234a5fc1'/%3E%3Ctext x='32' y='42' font-family='Arial, sans-serif' font-size='34' font-weight='bold' fill='white' text-anchor='middle'%3EW%3C/text%3E%3C/svg%3E"
-  />
+  <link rel="icon" type="image/x-icon" href="./images/favicons/favicon.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="./images/favicons/favicon-16x16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="./images/favicons/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="./images/favicons/favicon-48x48.png">
+  <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#fff">
+  <meta name="application-name" content="Word Teacher">
+  <link rel="apple-touch-icon" sizes="180x180" href="./images/favicons/apple-touch-icon-180x180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Word Teacher">
   <style>
     :root {
       --page-bg: #f5f6f8;
@@ -84,6 +92,49 @@
       font-size: 17px;
       color: var(--muted);
       margin: 0;
+    }
+
+    /* store badges */
+
+    .store-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .store-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 38px;
+      padding: 7px 15px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .store-badge:hover {
+      background: #f3f5f8;
+      border-color: #cfd4dc;
+    }
+
+    .store-badge:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .store-badge svg {
+      flex-shrink: 0;
+    }
+
+    .stores-note {
+      margin-top: 14px;
     }
 
     /* cards */
@@ -215,6 +266,56 @@
         you don't know, and turn them into card sets you will actually remember — thanks to spaced
         repetition, audio pronunciations, and smart phrase highlighting.
       </p>
+
+      <div class="store-badges">
+        <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.aglushkov.wordteacher">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3.5 2.3 9.4 7.25v9.5L3.5 21.7z" fill="#00A0FF"/>
+            <path d="M3.5 2.3 21.7 12 9.4 7.25z" fill="#00E376"/>
+            <path d="M9.4 7.25 21.7 12 9.4 16.75z" fill="#FFDE00"/>
+            <path d="M9.4 16.75 21.7 12 3.5 21.7z" fill="#FF3A44"/>
+          </svg>
+          <span>Google Play</span>
+        </a>
+        <a class="store-badge" href="https://appgallery.huawei.ru/app/C113083157">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#CE0E2D" d="M6.734 0C1.804 0 0 1.803 0 6.733v10.535C0 22.198 1.803 24 6.734 24h10.529C22.193 24 24 22.197 24 17.268V6.733C24 1.803 22.197 0 17.266 0z"/>
+            <path fill="#fff" d="M4 8h1.13A6.88 6.88 0 0 0 12 14.87 6.88 6.88 0 0 0 18.87 8H20c0 4.41-3.59 8-8 8s-8-3.59-8-8z"/>
+          </svg>
+          <span>AppGallery</span>
+        </a>
+        <a class="store-badge" href="https://word-teacher.en.uptodown.com/android">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5" fill="#00AAD5"/>
+            <path d="M12 6.5v6M8 10.5l4 4 4-4" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>Uptodown</span>
+        </a>
+        <a class="store-badge" href="https://apkpure.com/p/com.aglushkov.wordteacher">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <rect width="24" height="24" rx="5" fill="#4087F7"/>
+            <text x="12" y="16.5" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="13" fontWeight="bold" fill="#fff">A</text>
+          </svg>
+          <span>APKPure</span>
+        </a>
+        <a class="store-badge" href="https://www.rustore.ru/catalog/app/com.aglushkov.wordteacher">
+          <svg width="20" height="20" viewBox="0 0 88 88" aria-hidden="true">
+            <path fill="#0077FF" fill-rule="evenodd" clip-rule="evenodd" d="m42.2 88c-19.9 0-29.9 0-36.1-6.19-6.19-6.19-6.19-16.1-6.19-36.1l-1.6e-8-3.52c-8.7e-7-19.9-1.32e-6-29.9 6.19-36.1 6.19-6.19 16.1-6.19 36.1-6.19h1e-4l3.52-1.5e-7c19.9-8.7e-7 29.9-1.29e-6 36.1 6.19 6.19 6.19 6.19 16.1 6.19 36.1v3.52c0 19.9 0 29.9-6.19 36.1s-16.1 6.19-36.1 6.19z"/>
+            <path fill="#fff" d="m51.2 16.1c-2.3-0.0226-4.3 1.83-4.3 4.25v5.17l-10.8-2.69c-0.336-0.0838-0.671-0.126-1-0.129-2.3-0.0226-4.3 1.83-4.3 4.25v5.15l-10.7-2.67c-2.69-0.67-5.3 1.36-5.3 4.12v28.7c0 2.44 1.66 4.56 4.03 5.15l17.1 4.26c2.69 0.67 5.3-1.36 5.3-4.12v-28.7c0-1.75-0.857-3.33-2.21-4.3-0.0216-0.0707-0.0167-0.149 0.0273-0.213 0.075-0.109 0.21-0.161 0.336-0.123 2.25 0.68 4.39 2.98 4.61 5.88l0.742 21.9c0.0191 0.734 0.509 1.36 1.2 1.59l6 1.49c2.69 0.67 5.3-1.36 5.3-4.12 0.0708-9.47 0.0504-19.1 0.0528-28.6 0-1.29-0.436-2.28-0.926-3-0.0794-0.12-0.163-0.238-0.252-0.352-0.107-0.136-0.224-0.265-0.344-0.391-0.179-0.188-0.37-0.367-0.576-0.527-0.0014-0.0011-0.0025-0.0028-0.0039-0.0039-0.0848-0.0852-0.109-0.218-0.0391-0.318 0.075-0.109 0.21-0.161 0.336-0.123 2.25 0.68 4.4 2.98 4.61 5.88l0.742 21.9c0.019 0.728 0.504 1.35 1.19 1.57l6.01 1.5c2.69 0.67 5.3-1.36 5.3-4.12v-28.7c0-2.44-1.66-4.56-4.03-5.15l-17.1-4.26c-0.336-0.0838-0.671-0.126-1-0.129z"/>
+          </svg>
+          <span>RuStore</span>
+        </a>
+        <a class="store-badge" href="https://appteka.store/app/d26r240733">
+          <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="16" fill="#0CA678"/>
+            <path fill="#fff" fill-rule="nonzero" d="m2.22 9.29 7.07-7.07c2.35-2.34 6.14-2.34 8.49 0 2.34 2.34 2.34 6.14 0 8.49l-7.07 7.07c-2.35 2.34-6.15 2.34-8.49 0-2.34-2.35-2.34-6.14 0-8.49m1.42 1.42c-1.05 1.04-1.4 2.53-1.04 3.86l5.99-5.98 4.24 4.24 3.53-3.54c1.57-1.56 1.57-4.09 0-5.65-1.56-1.57-4.09-1.57-5.65 0z" transform="translate(6 6)"/>
+            <circle cx="16" cy="16" r="15" stroke="#fff" stroke-width="2" fill="none"/>
+          </svg>
+          <span>Appteka</span>
+        </a>
+      </div>
+
+      <p class="note stores-note">Also available in OPPO App Market and Palm Store.</p>
     </header>
 
     <section class="card card-muted">
@@ -361,6 +462,13 @@
     <footer class="footer">
       <span>Word Teacher</span>
       <a href="https://play.google.com/store/apps/details?id=com.aglushkov.wordteacher">Google Play</a>
+      <a href="https://appgallery.huawei.ru/app/C113083157">AppGallery</a>
+      <a href="https://word-teacher.en.uptodown.com/android">Uptodown</a>
+      <a href="https://apkpure.com/p/com.aglushkov.wordteacher">APKPure</a>
+      <a href="https://www.rustore.ru/catalog/app/com.aglushkov.wordteacher">RuStore</a>
+      <a href="https://appteka.store/app/d26r240733">Appteka</a>
+      <span>OPPO App Market</span>
+      <span>Palm Store</span>
     </footer>
   </div>
 </body>
