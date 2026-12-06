@@ -33,7 +33,7 @@ While reading, tap any unfamiliar word to create your own card set, or tap a hig
 
 ## Three types of exercises
 
-|   |   | |
+|Test exercise|Find the Match exercise|Typing exercise|
 |-----:|-----------|--|
 | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-test.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-match.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-typing.jpg" /> |
 
