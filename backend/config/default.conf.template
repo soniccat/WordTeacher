@@ -158,6 +158,10 @@ server {
         autoindex on;
     }
 
+    location / {
+        return 301 /wt/;
+    }
+
     location /wt/delete-account {
     }
 
