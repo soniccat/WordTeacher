@@ -31,17 +31,18 @@
 server {
     http2 on;
 
-    listen 80;
-    listen [::]:80;
+    listen 80 default_server;
+    listen [::]:80 default_server;
 
-    server_name aglushkov.ru www.aglushkov.ru;
+    server_name aglushkov.ru www.aglushkov.ru aglushkov.com;
 
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }
 
+    # http -> https, preserving the requested domain
     location / {
-        return 301 https://aglushkov.ru$request_uri;
+        return 301 https://$host$request_uri;
     }
 }
 
@@ -56,7 +57,7 @@ server {
     # listen 9090 default_server ssl;
     # listen [::]:9090 ssl;
 
-    server_name aglushkov.ru;
+    server_name aglushkov.ru aglushkov.com;
 
     # enable after calling make cronsetup, make cronup
     # ssl_certificate /etc/nginx/ssl/live/aglushkov.ru/fullchain.pem;
@@ -117,7 +118,7 @@ server {
     listen 9091;
     listen [::]:9091;
 
-    server_name aglushkov.ru;
+    server_name aglushkov.ru aglushkov.com;
 
     # set DNS resolver as Docker internal DNS
     resolver 127.0.0.11 valid=10s;
@@ -146,7 +147,7 @@ server {
     # listen 443 default_server ssl;
     # listen [::]:443 ssl;
 
-    server_name aglushkov.ru;
+    server_name aglushkov.ru aglushkov.com;
 
     # enable after calling make cronsetup, make cronup
     # ssl_certificate /etc/nginx/ssl/live/aglushkov.ru/fullchain.pem;
