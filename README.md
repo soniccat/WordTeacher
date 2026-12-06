@@ -1,73 +1,90 @@
 # Word Teacher
+
 ![logo](./docs/images/logo.png)
 
-A complete solution for learning English words and phrases with spaced repetition technique. The project consists of an Android application, a desktop application, a backend component, and various tools and scripts. The repository has everything to set up all the parts yourself.
+Word Teacher is your personal English vocabulary tutor. Read real articles, tap the words you don't know, and turn them into card sets you will actually remember — thanks to spaced repetition, audio pronunciations, and smart phrase highlighting.
 
-## Tech Stack
+The project consists of three parts:
+
+* **Android app** — the app you install on your phone ([Google Play](https://play.google.com/store/apps/details?id=com.aglushkov.wordteacher)).
+* **Backend** — a set of small server applications the app talks to (news, card set sharing, word definitions, account sync). It's fully self-hosted: anyone can run it on their own machine.
+* **Web deletion page** — a simple web page for deleting your account, as required by Google Play.
+
+This page describes the app features in plain words. If you're a developer and want the technical details, jump to [Technical documentation](#technical-documentation) below.
+
+## A few words before we start
+
+* **Card** — a word or phrase with its definitions, synonyms, and examples. Word Teacher tracks your learning progress for each card separately. When a word has several very different meanings, it's better to create a card for each meaning.
+* **Card Set** — a list of cards grouped by a topic. A card set can have a description and a source link.
+* **Article** — a text you read in the app (usually a news article shared from a browser). While reading, you tap unfamiliar words to learn them.
+* **Space** — your Word Teacher account. If you sign in, your card sets are stored in the cloud and synchronized between your devices, and your shared card sets can be found by other users.
+
+## What is spaced repetition?
+
+Word Teacher schedules each card at increasing intervals and shows a word exactly when you are about to forget it. This scientifically proven method moves words into long-term memory far better than plain cramming.
+
+## Read & Learn
+
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/home.jpg" />
+
+Open the Home screen to discover recent articles and new card sets shared by other users — pick what you find interesting and save it for offline learning. The Home screen also gathers your own card sets and the articles you have started but not finished, so you can jump right back in.
+
+While reading, tap any unfamiliar word to create your own card set, or tap a highlighted phrase to see a detailed explanation with examples. You can also share articles directly from your favorite browser into the app.
+
+## Three types of exercises
+
+|Test exercise|Find the Match exercise|Typing exercise|
+|-----:|-----------|--|
+| <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-test.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-match.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/learning-typing.jpg" /> |
+
+* **Test** — choose the correct definition from four options.
+* **Find the Match** — sentences with gaps are provided alongside words. Select the correct word to fill the gap.
+* **Typing** — view the definition and try to recall and type the correct word.
+
+The "Test" and "Find the Match" exercises serve as a warm-up. However, the progress of each card only updates after completing the "Typing" exercise. If your answer is correct, progress increases; otherwise, it decreases.
+
+## Audio pronunciations
+
+Most words and phrases come with audio pronunciations. After you type a correct answer, the word is pronounced automatically — you can turn this off with the audio icon in the top bar. During an exercise, you can also play a pronunciation or look a word up in a dictionary, and it won't count as a wrong answer. Audio files are cached locally, so they work offline too.
+
+## Smart highlighting
+
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/article.jpg" />
+
+The app automatically highlights popular phrases, phrasal verbs, and idioms in articles. Tap on any highlighted phrase to see a detailed explanation with examples. Misspelled a word in search? You will see a corrected option.
+
+## Card Sets: discover, create, and share
+
+| Pre-made card sets | Your card sets with progress |
+|-----:|-----------|
+| <img width="256" height="455" alt="wordteaher" src="./docs/screens/cardsets-explore.jpg" /> | <img width="256" height="455" alt="wordteaher" src="./docs/screens/cardsets-progress.jpg" /> |
+
+Browse pre-made card sets and find them by tags, or create and share your own. Tags appear on the main screen and in search, making it easy to find exactly what you want to learn. See word counts at a glance, edit tags on the card set editing screen, and even delete a card while learning. New card sets are added regularly — stay tuned.
+
+## Dictionaries
+
+<img width="256" height="455" alt="wordteaher" src="./docs/screens/definitions.jpg" />
+
+* Import your textual DSL dictionary in dsl, dsl.dz, and dsl.gz formats (UTF-16 and gzip encodings supported). Its content appears in word definitions, and its phrases are automatically highlighted in articles. Parts of speech and labels are imported automatically.
+* Download DSL dictionaries directly from the Settings screen — more dictionaries are coming soon.
+* Add your Yandex Dictionary API token to fetch additional word definitions.
+* Synonyms and antonyms are shown right on word cards and on the Words screen.
+
+## Sync Across Devices
+
+Sign in with Google, Yandex ID, VK ID, or Telegram to keep your card sets synchronized across all your devices.
+
+## More features
+
+* A sample card set and article are created on first launch so you can try the app right away.
+* Everything you download is stored locally — learn anywhere, anytime, even without a network.
+* Modern edge-to-edge design with dark mode, smooth animations, and helpful hints on the main screens.
+
+## Technical documentation
 
 ![logo](./docs/images/tech-stack.jpg)
 
-## Definitions
-
-There're terms I use in the docs and the source code:  
-* **Card** - a word or phrase with related definitions, synonyms and examples. Word Teacher tracks your learning progress for each card separately. When a word you want to start learning has different meanings, it's preferable to create a card per a meaning.  
-* **Card Set** - a list of cards grouped by a topic in the title. Also a description and a source url could be set.    
-* **Article** - text put in the app and proccessed with [OpenNLP](https://opennlp.apache.org/). The common way of making an article is sharing a web page to the app.  
-* **Space** - Word Teacher account you can sign in. If you do, all your card sets would be stored here with constant synching between your devices. Also your shared card sets could be found by other users while searching.
-
-## Applications
-
-Apps are based on KMP to be able to share most of the logic between platforms. Initially I wanted to support Android and iOS. Then dropped iOS support and focused on Android and Desktop to speed up the development. Now only Android target is fully supported and Desktop will be repaired according the roadmap.
-
-The main pattern is MVVM with UDF in mind. A ViewModel is mostly in charge of building a list of view items from available repositories. One view item represents a cell in a ui list (LazyColumn). To represent loadable data, I use [Resource](./shared/src/commonMain/kotlin/com/aglushkov/wordteacher/shared/general/resource/Resource.kt) wrapper with elementary operations/transformations: copyWith, map, updateData, isLoading, onLoaded, merge, tryInResource, loadResource and etc. So it is used all over the place. Here, Repositories are in charge of loading and storing data and providing flows for subscribing. For simple cases, I use [buildSimpleResourceRepository](./shared/src/commonMain/kotlin/com/aglushkov/wordteacher/shared/general/resource/ResourceRepository.kt#L61) builder function to create a repository from a suspended function.
-
-Dagger2 DI is used because of its compile-time dependency checking. 
-
-To archieve decent phrase highlight performance I implemented [Radix tree](./shared/src/commonMain/kotlin/com/aglushkov/wordteacher/shared/repository/dict/Trie.kt) data structure. Phrases and common words are stored in [words.wordlist](./android_app/src/main/res/raw/words.wordlist) and loaded in memory on launch. Their definitions are stored in Dict microservice. Hence, no offline dictionaries are needed to make phrase highlighting work, however network connecton is required. Later words.wordlist could be updated from the app and not just bundled in apk.
-
-Each app screen is a **feature**. All the features with ViewModels are in [commonMain/features](./shared/src/commonMain/kotlin/com/aglushkov/wordteacher/shared/features). Their UI could be found in [composeSharedMain/features](./shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/features).
-
-## Backend
-
-The backend part is written in Go and split into microservices. The solution is completely self-hosted and could be run by anybody on their own machine. There aren't any third party API dependencies.
-
-I use Mongo as a persistent storage. **Auth** microsevice handles client OAuth2 authorization and stores only user's network ids in users.users collection. So, here you won't find user's email, name and etc. To manage user authorization in Space, I create and store Word Teacher accessToken and refreshToken in users.authTokens collection. User sessions are stored in Redis using [scs](https://github.com/alexedwards/scs).
-
-**Dict** microservice stores all the words from Wiktionary in wiktionary.words2 collection. To parse Wiktionary dump and fill words2 collection in structured form I  wrote my own [parser in go](https://github.com/soniccat/go-wiktionary-parse) (now it's a fork but I'm going to make it as a separate project). So you need to run it to make /api/v3/dict/words work. To implement text search I store word examples in a separate collection wiktionary.words2examples with Mongo text index. So, when you type a word or phrase /api/v2/dict/words/textsearch/ returns examples with it.
-
-**Cardsets** microservice provides /api/cardsets/push and /api/cardsets/pull for synching (like git). Card Sets are passed as full objects every time. So, a new card set rewrites an old one. /api/cardsets/{id} returns a user's card set, allowing other users to make a copy of it without creating any references to an original one. That's done to simplify the logic and store a card progress inside of the card.
-
-**Cardsetsearch** pulls data from Cardsets and deduplicates them to implement search logic using Mongo text index. Search results are provided in /api/cardsets/search.
-
-**Articles** microsevice periodically pulls RSS feeds and stores headlines in headlines.headlines collection.
-
-Now there's only one way to start all the services, and that is docker-compose file. To start it, you need to run `make up` from backend directory. 
-
-## Main Features
-
-### Dashboard
-![logo](./docs/images/dashboard.jpg)
-
-The source of recent news and Card Sets. They can be downloaded and stored locally from here. After using the app for some time, you'll find your recent articles and card sets to come back to them easily.
-
-In the backend, there's a separate composition microservice [Dashboard](./backend/service_dashboard) which just pulls headlines and Card Sets from the other microservices (Articles and Cardsets), caches the data, and just provides it from /api/v1/dashboard.
-
-### Articles / Article / Add Article
-![logo](./docs/images/articles.jpg)
-![logo](./docs/images/article1.jpg)
-![logo](./docs/images/article2.jpg)
-
-The main way to import an article is sharing it from a browser to the app. It takes some time to pass each sentence through NLP steps: normalize, tokenize, part of speech tagging, lemmatize, build chunks. All the gathered infromation is stored in sqlite database (thanks to SQLDelight). A detected part of speech is used to automatically set the right filter in a word definition after tapping on a word. Knowledge of a noun phrase allows to skip it while detecting a phrase. For example, this approach detects `turn off` phrase in `Turn the light off` clause.  
-
-Android implementation of NLPCore
-
-### Definitions
-
-A screen where you can search for a word and find its definitions, examples, synonyms, and antonyms. If you add your DSL dictionaries, searching will work through them too, showing live suggestions while typing.
-
-
-
-## Roadmap
-
-* download the lates version of words.wordlist  
-* repair Desktop version
+* [Android app](docs/android.md) — project structure of the mobile app, with details in [features](docs/features.md), [repositories](docs/repositories.md), [workers](docs/workers.md) and the [local database](docs/database.md).
+* [Backend](docs/backend.md) — how the self-hosted backend is organized, per-microservice details, [MongoDB collections](docs/backend.md#data-storage) and the [public API reference](docs/api.md).
+* [Web deletion page](docs/frontend.md) — the account deletion web page.
+* [AI skills](docs/skills.md) — automation skills used when developing the project with AI agents.
