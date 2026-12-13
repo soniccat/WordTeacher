@@ -1,14 +1,11 @@
 package com.aglushkov.wordteacher.android_app.features.textaction
 
-import android.app.ComponentCaller
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.util.Patterns
 import androidx.activity.compose.setContent
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.android_app.EXTRA_ARTICLE_ID
 import com.aglushkov.wordteacher.android_app.MainActivity
-import com.aglushkov.wordteacher.android_app.compose.ComposeAppTheme
+import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.android_app.features.textaction.di.DaggerTextActionComponent
 import com.aglushkov.wordteacher.android_app.features.textaction.di.TextActionComponent
 import com.aglushkov.wordteacher.android_app.di.AppComponentOwner

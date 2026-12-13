@@ -3,16 +3,14 @@ package com.aglushkov.wordteacher.android_app.features.definitions
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import com.aglushkov.wordteacher.android_app.compose.ComposeAppTheme
+import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionsUI
 import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionsVMPreview
 import com.aglushkov.wordteacher.shared.features.definitions.vm.*
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
 import com.aglushkov.wordteacher.shared.model.WordTeacherWord
-import com.aglushkov.wordteacher.shared.repository.config.Config
 import com.aglushkov.wordteacher.shared.repository.db.WordFrequencyLevelAndRatio
-import org.jetbrains.compose.resources.StringResource
 import java.io.IOException
 
 @ExperimentalFoundationApi
