@@ -1,5 +1,6 @@
 package com.aglushkov.wordteacher.shared.features.settings.vm
 
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import org.jetbrains.compose.resources.StringResource
 import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
@@ -8,9 +9,17 @@ import com.aglushkov.wordteacher.shared.service.SpaceAuthService
 import okio.Path
 
 
-class SettingsViewTitleItem(title: StringResourceWrapper) : BaseViewItem<StringResourceWrapper>(title, Type) {
+class SettingsViewTitleItem(
+    title: StringResourceWrapper,
+    val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
+) : BaseViewItem<StringResourceWrapper>(title, Type) {
     companion object {
         const val Type = 1000
+    }
+
+    override fun equalsByContent(other: BaseViewItem<*>): Boolean {
+        return super.equalsByContent(other) &&
+                sectionPartType == (other as SettingsViewTitleItem).sectionPartType
     }
 }
 
