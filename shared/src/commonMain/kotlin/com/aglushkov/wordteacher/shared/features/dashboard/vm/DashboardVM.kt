@@ -9,6 +9,7 @@ import com.aglushkov.wordteacher.shared.features.cardset.vm.CardSetVM
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetsVM
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.definitions.vm.WordLoadingViewItem
 import com.aglushkov.wordteacher.shared.features.learning.vm.LearningVM
 import com.aglushkov.wordteacher.shared.features.settings.vm.SettingsViewTitleItem
@@ -295,9 +296,16 @@ open class DashboardVMIMpl(
                 if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)) {
                     resultList.add(HintViewItem(HintType.DashboardUsersCardSets))
                 }
-                cardSets.onEach { cardSet ->
+                cardSets.onEachIndexed { index, cardSet ->
                     resultList.add(
-                        cardSetViewItem(cardSet)
+                        cardSetViewItem(
+                            cardSet,
+                            when (index) {
+                                0 -> SectionPartType.SectionPartTop
+                                cardSets.size - 1 -> SectionPartType.SectionPartBottom
+                                else -> SectionPartType.SectionPartMiddle
+                            }
+                        )
                     )
                 }
             }
@@ -466,14 +474,15 @@ open class DashboardVMIMpl(
         return Resource.Loaded(resultList)
     }
 
-    private fun cardSetViewItem(shortCardSet: ShortCardSet): CardSetViewItem {
+    private fun cardSetViewItem(shortCardSet: ShortCardSet, sectionPartType: SectionPartType): CardSetViewItem {
         return CardSetViewItem(
             shortCardSet.id,
             shortCardSet.name,
             timeSource.stringDate(shortCardSet.creationDate),
             shortCardSet.readyToLearnProgress,
             shortCardSet.totalProgress,
-            shortCardSet.terms
+            shortCardSet.terms,
+            sectionPartType = sectionPartType,
         )
     }
 
