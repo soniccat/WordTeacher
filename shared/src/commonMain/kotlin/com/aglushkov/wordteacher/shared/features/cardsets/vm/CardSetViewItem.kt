@@ -4,13 +4,21 @@ import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
 import org.jetbrains.compose.resources.StringResource
 
+enum class SectionPartType {
+    SectionPartNone,
+    SectionPartTop,
+    SectionPartMiddle,
+    SectionPartBottom,
+}
+
 class CardSetViewItem(
     val cardSetId: Long,
     val name: String,
     val date: String,
     val readyToLearnProgress: Float = 0f,
     val totalProgress: Float = 0f,
-    val terms: List<String> = emptyList()
+    val terms: List<String> = emptyList(),
+    val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
 ): BaseViewItem<Long>(cardSetId, Type) {
     companion object {
         const val Type = 400
@@ -22,7 +30,8 @@ class CardSetViewItem(
                 name == other.name &&
                 date == other.date &&
                 readyToLearnProgress == other.readyToLearnProgress &&
-                totalProgress == other.totalProgress
+                totalProgress == other.totalProgress &&
+                sectionPartType == other.sectionPartType
     }
 }
 
