@@ -1,6 +1,7 @@
 package com.aglushkov.wordteacher.shared.features.dashboard.vm
 
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.general.HtmlString
 import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
@@ -87,9 +88,15 @@ class DashboardOpenCardSetsItem(
 
 class HintViewItem(
     hintType: HintType,
+    val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
 ): BaseViewItem<HintType>(hintType, Type) {
     companion object {
         const val Type = 1204
+    }
+
+    override fun equalsByContent(other: BaseViewItem<*>): Boolean {
+        return super.equalsByContent(other) &&
+            sectionPartType == (other as HintViewItem).sectionPartType
     }
 }
 

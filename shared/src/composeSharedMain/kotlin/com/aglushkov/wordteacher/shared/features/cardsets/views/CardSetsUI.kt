@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
@@ -17,18 +18,33 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.FocusState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.compose.ExtendedColors
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetsVM
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CreateCardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.UpdateText
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
@@ -319,15 +335,17 @@ private fun CardSetsViewItem(
         onDeleted = { vm.onCardSetRemoved(item) }
     )
     is HintViewItem -> {
-        HintView(
-            hintType = item.firstItem(),
-            contentPadding = PaddingValues(
-                top = LocalDimens.current.contentPadding,
-                start = LocalDimens.current.contentPadding,
-                end = LocalDimens.current.contentPadding,
-            ),
-            onHidden = { vm.onHintClicked(item.firstItem()) }
-        )
+        SectionPart(sectionPartType = item.sectionPartType) {
+            HintView(
+                hintType = item.firstItem(),
+                contentPadding = PaddingValues(
+                    top = LocalDimens.current.contentPadding,
+                    start = LocalDimens.current.contentPadding,
+                    end = LocalDimens.current.contentPadding,
+                ),
+                onHidden = { vm.onHintClicked(item.firstItem()) }
+            )
+        }
     }
     else -> {
         Text(
@@ -415,17 +433,208 @@ fun CardSetItemView(
     },
     trailing: @Composable (CardSetViewItem) -> Unit
 ) {
-    CustomTextListItem(
+    SectionPart(
         modifier = modifier,
-        title = item.name,
-        subtitle = if (item.terms.isNotEmpty()) {
-            "${subtitlePrefix(item.terms.size)} ${item.terms.joinToString()}"
-        } else {
-            subtitlePrefix(0)
+        sectionPartType = item.sectionPartType,
+    ) {
+        CustomTextListItem(
+            title = item.name,
+            subtitle = if (item.terms.isNotEmpty()) {
+                "${subtitlePrefix(item.terms.size)} ${item.terms.joinToString()}"
+            } else {
+                subtitlePrefix(0)
+            },
+            trailing = {
+                trailing(item)
+            }
+        )
+    }
+}
+
+@Composable
+fun SectionPart(
+    modifier: Modifier = Modifier,
+    sectionPartType: SectionPartType,
+    horizontalPadding: Dp = LocalDimens.current.contentPadding,
+    strokeWidth: Dp = 1.dp,
+    cornerRadius: Dp = 6.dp,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = rememberSectionItemShape(sectionPartType)
+    Box(
+        modifier.let {
+            if (sectionPartType != SectionPartType.SectionPartNone) {
+                it.padding(horizontal = horizontalPadding)
+                    .background(LocalExtendedColors.current.sectionBackground, shape)
+                    //.clip(shape)
+                    .let {
+                        when(sectionPartType) {
+                            SectionPartType.SectionPartTop -> it.borderWithoutBottomRounded(
+                                strokeWidth = strokeWidth,
+                                color = LocalExtendedColors.current.sectionBorder,
+                                topCornerRadius = cornerRadius
+                            )
+                            SectionPartType.SectionPartBottom -> it.borderWithoutTopRounded(
+                                strokeWidth = strokeWidth,
+                                color = LocalExtendedColors.current.sectionBorder,
+                                bottomCornerRadius = cornerRadius
+                            )
+                            SectionPartType.SectionPartMiddle -> it.borderWithoutHorizontal(
+                                strokeWidth = strokeWidth,
+                                color = LocalExtendedColors.current.sectionBorder,
+                            )
+                        }
+                    }
+            } else {
+                it
+            }
         },
-        trailing = {
-            trailing(item)
-        }
+        content = content
+    )
+}
+
+fun rememberSectionItemShape(
+    sectionType: SectionPartType,
+    cornerRadius: Dp = 6.dp
+): Shape {
+    return when(sectionType) {
+        SectionPartType.SectionPartTop -> RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
+        SectionPartType.SectionPartBottom -> RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius)
+        else -> RectangleShape
+    }
+}
+
+fun Modifier.borderWithoutHorizontal(
+    strokeWidth: Dp,
+    color: Color
+): Modifier = this.drawBehind {
+    val strokePx = strokeWidth.toPx()
+    val halfStroke = strokePx / 2f
+
+    // Left vertical border
+    drawLine(
+        color = color,
+        start = Offset(halfStroke, 0f),
+        end = Offset(halfStroke, size.height),
+        strokeWidth = strokePx
+    )
+
+    // Right vertical border
+    drawLine(
+        color = color,
+        start = Offset(size.width - halfStroke, 0f),
+        end = Offset(size.width - halfStroke, size.height),
+        strokeWidth = strokePx
+    )
+}
+
+fun Modifier.borderWithoutTopRounded(
+    strokeWidth: Dp,
+    color: Color,
+    bottomCornerRadius: Dp
+): Modifier = this.drawBehind {
+    val strokePx = strokeWidth.toPx()
+    val halfStroke = strokePx / 2f
+    val radiusPx = bottomCornerRadius.toPx()
+    val diameter = radiusPx * 2f
+
+    val path = Path().apply {
+        // Top-left down to start of bottom-left curve
+        moveTo(halfStroke, 0f)
+        lineTo(halfStroke, size.height - radiusPx)
+
+        // Bottom-left arc
+        arcTo(
+            rect = Rect(
+                left = halfStroke,
+                top = size.height - diameter + halfStroke,
+                right = diameter - halfStroke,
+                bottom = size.height - halfStroke
+            ),
+            startAngleDegrees = 180f,
+            sweepAngleDegrees = -90f,
+            forceMoveTo = false
+        )
+
+        // Bottom line to start of bottom-right curve
+        lineTo(size.width - radiusPx, size.height - halfStroke)
+
+        // Bottom-right arc
+        arcTo(
+            rect = Rect(
+                left = size.width - diameter + halfStroke,
+                top = size.height - diameter + halfStroke,
+                right = size.width - halfStroke,
+                bottom = size.height - halfStroke
+            ),
+            startAngleDegrees = 90f,
+            sweepAngleDegrees = -90f,
+            forceMoveTo = false
+        )
+
+        // Up to top-right
+        lineTo(size.width - halfStroke, 0f)
+    }
+
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = strokePx)
+    )
+}
+
+fun Modifier.borderWithoutBottomRounded(
+    strokeWidth: Dp,
+    color: Color,
+    topCornerRadius: Dp
+): Modifier = this.drawBehind {
+    val strokePx = strokeWidth.toPx()
+    val halfStroke = strokePx / 2f
+    val radiusPx = topCornerRadius.toPx()
+    val diameter = radiusPx * 2f
+
+    val path = Path().apply {
+        // Start at bottom-left, go up to start of top-left curve
+        moveTo(halfStroke, size.height)
+        lineTo(halfStroke, radiusPx)
+
+        // Top-left arc
+        arcTo(
+            rect = Rect(
+                left = halfStroke,
+                top = halfStroke,
+                right = diameter - halfStroke,
+                bottom = diameter - halfStroke
+            ),
+            startAngleDegrees = 180f,
+            sweepAngleDegrees = 90f,
+            forceMoveTo = false
+        )
+
+        // Top line across to start of top-right curve
+        lineTo(size.width - radiusPx, halfStroke)
+
+        // Top-right arc
+        arcTo(
+            rect = Rect(
+                left = size.width - diameter + halfStroke,
+                top = halfStroke,
+                right = size.width - halfStroke,
+                bottom = diameter - halfStroke
+            ),
+            startAngleDegrees = 270f,
+            sweepAngleDegrees = 90f,
+            forceMoveTo = false
+        )
+
+        // Line down to bottom-right
+        lineTo(size.width - halfStroke, size.height)
+    }
+
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(width = strokePx)
     )
 }
 

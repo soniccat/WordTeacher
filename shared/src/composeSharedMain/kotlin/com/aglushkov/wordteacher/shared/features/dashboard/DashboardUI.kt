@@ -43,8 +43,10 @@ import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetItemView
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetSearchItemView
+import com.aglushkov.wordteacher.shared.features.cardsets.views.SectionPart
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCardSetTagsViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCategoriesViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardExpandViewItem
@@ -320,15 +322,19 @@ fun dashboardItem(
         )
     }
     is SettingsViewTitleItem -> {
-        ListItem (
-            modifier = Modifier.padding(top = 14.dp),
-            text = {
-                Text(
-                    item.firstItem().resolve(),
-                    style = LocalAppTypography.current.settingsTitle,
-                )
-            }
-        )
+        SectionPart(
+            Modifier.padding(top = 14.dp),
+            item.sectionPartType,
+        ) {
+            ListItem(
+                text = {
+                    Text(
+                        item.firstItem().resolve(),
+                        style = LocalAppTypography.current.settingsTitle,
+                    )
+                }
+            )
+        }
     }
     is WordLoadingViewItem -> {
         Box(Modifier.fillMaxWidth().padding(LocalDimens.current.contentPadding), contentAlignment = Alignment.Center) {
@@ -336,18 +342,27 @@ fun dashboardItem(
         }
     }
     is HintViewItem -> {
-        HintView(
-            hintType = item.firstItem(),
-            contentPadding = PaddingValues(
-                start = LocalDimens.current.contentPadding,
-                end = LocalDimens.current.contentPadding,
-                top = if (item.firstItem() == HintType.Introduction)
-                    LocalDimens.current.contentPadding
-                else
-                    0.dp,
-            ),
-            onHidden = { vm.onHintClicked(item.firstItem()) }
-        )
+        SectionPart(
+            sectionPartType = item.sectionPartType,
+        ) {
+            val horizontalPadding = if (item.sectionPartType == SectionPartType.SectionPartNone) {
+                LocalDimens.current.contentPadding
+            } else {
+                LocalDimens.current.halfOfContentPadding
+            }
+            HintView(
+                hintType = item.firstItem(),
+                contentPadding = PaddingValues(
+                    start = horizontalPadding,
+                    end = horizontalPadding,
+                    top = if (item.firstItem() == HintType.Introduction)
+                        LocalDimens.current.contentPadding
+                    else
+                        0.dp,
+                ),
+                onHidden = { vm.onHintClicked(item.firstItem()) }
+            )
+        }
     }
     else -> {
         Text(

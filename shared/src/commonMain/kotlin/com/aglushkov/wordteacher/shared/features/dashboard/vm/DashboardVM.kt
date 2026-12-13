@@ -290,11 +290,12 @@ open class DashboardVMIMpl(
             ?.let { cardSets ->
                 resultList.add(
                     SettingsViewTitleItem(
-                        StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title)
+                        StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
+                        SectionPartType.SectionPartTop
                     )
                 )
                 if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)) {
-                    resultList.add(HintViewItem(HintType.DashboardUsersCardSets))
+                    resultList.add(HintViewItem(HintType.DashboardUsersCardSets, SectionPartType.SectionPartMiddle))
                 }
                 cardSets.onEachIndexed { index, cardSet ->
                     resultList.add(

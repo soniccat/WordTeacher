@@ -7,6 +7,7 @@ import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardExpandViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardHeadlineViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardVM
@@ -49,15 +50,22 @@ private class DashboardVMPreview: DashboardVM {
         Resource.Loaded(
             listOf<BaseViewItem<*>>(
                 HintViewItem(HintType.Introduction),
-                SettingsViewTitleItem(StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title)),
-                HintViewItem(HintType.DashboardUsersCardSets),
+                SettingsViewTitleItem(
+                    StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
+                    SectionPartType.SectionPartTop,
+                ),
+                HintViewItem(
+                    HintType.DashboardUsersCardSets,
+                    sectionPartType = SectionPartType.SectionPartMiddle
+                ),
                 CardSetViewItem(
                     1,
                     "Card set1",
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     0.8f,
                     0.5f,
-                    listOf("word1", "word2")
+                    listOf("word1", "word2"),
+                    sectionPartType = SectionPartType.SectionPartMiddle
                 ),
                 CardSetViewItem(
                     1,
@@ -65,7 +73,8 @@ private class DashboardVMPreview: DashboardVM {
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     0.5f,
                     0.1f,
-                    listOf("word3", "word4")
+                    listOf("word3", "word4"),
+                    sectionPartType = SectionPartType.SectionPartBottom
                 ),
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_reading_articles)
