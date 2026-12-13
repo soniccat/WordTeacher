@@ -14,7 +14,11 @@ data class Dimens(
     val definitionsDisplayModeHorizontalPadding: Dp = definitionsSearchHorizontalMargin,
     val definitionsDisplayModeVerticalPadding: Dp = contentPadding,
 
-    val learningTestOptionMargin: Dp = 8.dp
+    val learningTestOptionMargin: Dp = 8.dp,
+
+    val cornerRadius: Dp = 6.dp,
+
+    val hintCornerRadius: Dp = 6.dp,
 )
 
 val LocalDimens = staticCompositionLocalOf { Dimens() }

@@ -96,6 +96,7 @@ kotlin {
                 api(compose.ui)
                 implementation(libs.jsoup)
                 implementation(libs.opennlp)
+                implementation(libs.jetbrains.ui.tooling)
                 api(libs.decomposeComposeExtensions)
             }
         }

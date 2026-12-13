@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.LocalDimens
 import com.aglushkov.wordteacher.shared.general.settings.HintInlineContent
@@ -63,9 +65,15 @@ fun HintView(
                 .padding(contentPadding)
                 .then(modifier)
                 .background(
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(6.dp)
+                    color = LocalExtendedColors.current.hitBackground,
+                    shape = RoundedCornerShape(LocalDimens.current.hintCornerRadius)
                 )
+                .border(
+                    width = 1.dp,
+                    color = LocalExtendedColors.current.hitBorder,
+                    shape = RoundedCornerShape(size = LocalDimens.current.hintCornerRadius),
+                )
+
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth()
@@ -74,9 +82,9 @@ fun HintView(
                     text = hintType.toAttributedString(),
                     modifier = Modifier.weight(1.0f)
                         .padding(
-                            start = 8.dp,
-                            top = 8.dp,
-                            bottom = 8.dp,
+                            start = 13.dp,
+                            top = 11.dp,
+                            bottom = 11.dp,
                         ),
                     style = LocalAppTypography.current.hintStyle,
                     inlineContent = HintInlineContent,

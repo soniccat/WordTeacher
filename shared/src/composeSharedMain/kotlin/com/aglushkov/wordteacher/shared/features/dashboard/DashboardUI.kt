@@ -4,6 +4,7 @@
 package com.aglushkov.wordteacher.shared.features.dashboard
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,7 @@ fun DashboardUI(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(color = MaterialTheme.colors.background),
     ) {
         Column {
             TopAppBar(
@@ -321,8 +323,10 @@ fun dashboardItem(
         ListItem (
             modifier = Modifier.padding(top = 14.dp),
             text = {
-                Text(item.firstItem().resolve(),
-                style = LocalAppTypography.current.settingsTitle)
+                Text(
+                    item.firstItem().resolve(),
+                    style = LocalAppTypography.current.settingsTitle,
+                )
             }
         )
     }

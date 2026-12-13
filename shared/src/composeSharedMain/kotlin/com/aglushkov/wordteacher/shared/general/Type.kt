@@ -1,9 +1,6 @@
 package com.aglushkov.wordteacher.shared.general
 
 import androidx.compose.material.Colors
-import androidx.compose.material.ContentAlpha
-import androidx.compose.material.LocalContentColor
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -11,6 +8,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.aglushkov.wordteacher.shared.compose.ExtendedColors
+import org.jetbrains.compose.resources.Font
+import wordteacher.shared.generated.resources.DMSans_Bold
+import wordteacher.shared.generated.resources.DMSans_Regular
+import wordteacher.shared.generated.resources.Manrope_ExtraBold
 import wordteacher.shared.generated.resources.Res
 
 // Set of Material typography styles to start with
@@ -21,6 +23,27 @@ val materialTypography = Typography(
         fontSize = 16.sp
     )
 )
+
+@Composable
+fun ManropeBoldFontFamily(): FontFamily {
+    return FontFamily(
+        Font(Res.font.Manrope_ExtraBold, weight = FontWeight.ExtraBold)
+    )
+}
+
+@Composable
+fun DMSansFontFamily(): FontFamily {
+    return FontFamily(
+        Font(Res.font.DMSans_Regular, weight = FontWeight.Normal)
+    )
+}
+
+@Composable
+fun DMSansBoldFontFamily(): FontFamily {
+    return FontFamily(
+        Font(Res.font.DMSans_Bold, weight = FontWeight.Bold)
+    )
+}
 
 data class AppTypography(
     var listItemTitle: TextStyle = materialTypography.subtitle1,
@@ -53,15 +76,34 @@ data class AppTypography(
     var dictConfigTitle: TextStyle = materialTypography.h5,
     var dictParamText: TextStyle = materialTypography.body2,
 
-    var settingsTitle: TextStyle = materialTypography.h5,
+    var settingsTitle: TextStyle = materialTypography.body1,
     var settingsText: TextStyle = materialTypography.body1,
     var wordFrequency: TextStyle = materialTypography.body2,
 
     var hintStyle: TextStyle = materialTypography.subtitle1
 ) {
     @Composable
-    fun initStylesFromResources(colors: Colors): AppTypography {
-        listItemSubtitle = materialTypography.body2.copy(color = colors.onBackground.copy(alpha = ContentAlpha.medium))
+    fun initStylesFromResources(colors: Colors, extendedColors: ExtendedColors): AppTypography {
+        val DMSansBoldFontFamily = DMSansBoldFontFamily()
+        val DMSansFontFamily = DMSansFontFamily()
+        val ManropeBoldFontFamily = ManropeBoldFontFamily()
+
+        listItemTitle = TextStyle(
+            fontFamily = DMSansBoldFontFamily,
+            fontSize = 21.sp,
+            color = extendedColors.listTitle,
+        )
+        listItemSubtitle = TextStyle(
+            fontFamily = DMSansFontFamily,
+            fontSize = 15.sp,
+            color = extendedColors.listSubtitle,
+        )
+
+        settingsTitle =  TextStyle(
+            fontFamily = ManropeBoldFontFamily,
+            fontSize = 30.sp,
+            color = extendedColors.blockTitle,
+        )
 
         wordDefinitionTitle = materialTypography.h5.copy(color = colors.secondary)
         wordDefinitionProvidedBy = materialTypography.subtitle2.copy(color = providedByColor)
@@ -71,8 +113,10 @@ data class AppTypography(
         notePlaceholder = noteText.copy(color = colors.secondary)
         learningHint = materialTypography.body2.copy(color = hintColor)
 
-        hintStyle = materialTypography.subtitle1.copy(
-            color = colors.onSurface
+        hintStyle = TextStyle(
+            fontFamily = DMSansFontFamily,
+            fontSize = 16.sp,
+            color = extendedColors.hintTextColor,
         )
         return this
     }
