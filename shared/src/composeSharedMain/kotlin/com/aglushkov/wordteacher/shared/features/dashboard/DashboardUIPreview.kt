@@ -53,10 +53,12 @@ private class DashboardVMPreview: DashboardVM {
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
                     SectionPartType.SectionPartTop,
+                    isPrimary = true,
                 ),
                 HintViewItem(
                     HintType.DashboardUsersCardSets,
-                    sectionPartType = SectionPartType.SectionPartMiddle
+                    sectionPartType = SectionPartType.SectionPartMiddle,
+                    isPrimary = true,
                 ),
                 CardSetViewItem(
                     1,
@@ -77,20 +79,23 @@ private class DashboardVMPreview: DashboardVM {
                     sectionPartType = SectionPartType.SectionPartBottom
                 ),
                 SettingsViewTitleItem(
-                    StringResourceWrapper.String(Res.string.dashboard_reading_articles)
+                    StringResourceWrapper.String(Res.string.dashboard_reading_articles),
+                    SectionPartType.SectionPartTop,
                 ),
-                HintViewItem(HintType.DashboardUsersArticles),
+                HintViewItem(HintType.DashboardUsersArticles, SectionPartType.SectionPartMiddle),
                 ArticleViewItem(
                     0,
                     "Article 1",
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     false,
+                    SectionPartType.SectionPartMiddle,
                 ),
                 ArticleViewItem(
                     2,
                     "Article 2",
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     false,
+                    SectionPartType.SectionPartBottom,
                 ),
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_headline_title)

@@ -1,11 +1,7 @@
 package com.aglushkov.wordteacher.shared.general.views
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.LocalAppTypography
@@ -44,6 +41,34 @@ fun HintView(
     modifier: Modifier = Modifier,
     hintType: HintType,
     contentPadding: PaddingValues = PaddingValues(horizontal = LocalDimens.current.contentPadding),
+    isPrimary: Boolean = false,
+    onHidden: () -> Unit = {},
+) {
+    HintView(
+        modifier,
+        hintType,
+        contentPadding,
+        background = if (isPrimary) {
+            LocalExtendedColors.current.hintBackgroundPrimary
+        } else {
+            LocalExtendedColors.current.hintBackground
+        },
+        border = if (isPrimary) {
+            LocalExtendedColors.current.hintBorderPrimary
+        } else {
+            LocalExtendedColors.current.hintBorder
+        },
+        onHidden,
+    )
+}
+
+@Composable
+fun HintView(
+    modifier: Modifier = Modifier,
+    hintType: HintType,
+    contentPadding: PaddingValues = PaddingValues(horizontal = LocalDimens.current.contentPadding),
+    background: Color,
+    border: Color,
     onHidden: () -> Unit = {},
 ) {
     var isVisible by remember { mutableStateOf(true) }
@@ -65,12 +90,12 @@ fun HintView(
                 .padding(contentPadding)
                 .then(modifier)
                 .background(
-                    color = LocalExtendedColors.current.hitBackground,
+                    color = background,
                     shape = RoundedCornerShape(LocalDimens.current.hintCornerRadius)
                 )
                 .border(
                     width = 1.dp,
-                    color = LocalExtendedColors.current.hitBorder,
+                    color = border,
                     shape = RoundedCornerShape(size = LocalDimens.current.hintCornerRadius),
                 )
 

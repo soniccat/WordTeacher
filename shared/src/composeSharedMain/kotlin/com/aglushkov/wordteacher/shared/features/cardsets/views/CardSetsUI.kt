@@ -2,9 +2,6 @@ package com.aglushkov.wordteacher.shared.features.cardsets.views
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.rememberScrollableState
-import androidx.compose.foundation.gestures.scrollable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,12 +15,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.FocusState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -31,14 +24,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.aglushkov.wordteacher.shared.compose.ExtendedColors
 import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetsVM
@@ -51,15 +39,11 @@ import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
 import com.aglushkov.wordteacher.shared.general.BackHandler
 import com.aglushkov.wordteacher.shared.general.LocalDimens
 import com.aglushkov.wordteacher.shared.general.LocalDimensWord
-import com.aglushkov.wordteacher.shared.general.Logger
-import com.aglushkov.wordteacher.shared.general.e
-import com.aglushkov.wordteacher.shared.general.extensions.replaceFirstToCapital
 import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.isLoaded
 import com.aglushkov.wordteacher.shared.general.resource.isLoadedAndNotEmpty
 import com.aglushkov.wordteacher.shared.general.resource.onData
 import com.aglushkov.wordteacher.shared.general.resources.resolve
-import com.aglushkov.wordteacher.shared.general.v
 import com.aglushkov.wordteacher.shared.general.views.*
 import com.aglushkov.wordteacher.shared.model.CardSetTag
 import wordteacher.shared.generated.resources.Res
@@ -424,6 +408,7 @@ fun CardSetWithTotalProgressItemView(
 fun CardSetItemView(
     modifier: Modifier = Modifier,
     item: CardSetViewItem,
+    isPremium: Boolean = false,
     subtitlePrefix: (Int) -> String = { size: Int ->
         if (size > 0) {
             "$size ready words:"
@@ -436,6 +421,8 @@ fun CardSetItemView(
     SectionPart(
         modifier = modifier,
         sectionPartType = item.sectionPartType,
+        withTopDivider = !item.sectionPartType.isNone(),
+        isPrimary = isPremium
     ) {
         CustomTextListItem(
             title = item.name,
@@ -446,7 +433,8 @@ fun CardSetItemView(
             },
             trailing = {
                 trailing(item)
-            }
+            },
+            contentPadding = CustomTextListItemVerticalPaddings(),
         )
     }
 }
@@ -455,38 +443,86 @@ fun CardSetItemView(
 fun SectionPart(
     modifier: Modifier = Modifier,
     sectionPartType: SectionPartType,
-    horizontalPadding: Dp = LocalDimens.current.contentPadding,
+    padding: PaddingValues = PaddingValues(
+        horizontal = LocalDimens.current.contentPadding
+    ),
+    inSectionPadding: PaddingValues = PaddingValues(
+        horizontal = LocalDimens.current.sectionPadding
+    ),
+    isPrimary: Boolean,
     strokeWidth: Dp = 1.dp,
-    cornerRadius: Dp = 6.dp,
+    cornerRadius: Dp = 12.dp,
+    withTopDivider: Boolean = false,
+    content: @Composable BoxScope.() -> Unit
+) {
+    SectionPart(
+        modifier,
+        sectionPartType,
+        padding,
+        inSectionPadding,
+        background = if (isPrimary) {
+            LocalExtendedColors.current.sectionBackgroundPrimary
+        } else {
+            LocalExtendedColors.current.sectionBackground
+        },
+        borderColor = if (isPrimary) {
+            LocalExtendedColors.current.sectionBorderPrimary
+        } else {
+            LocalExtendedColors.current.sectionBorder
+        },
+        strokeWidth,
+        cornerRadius,
+        withTopDivider,
+        content
+    )
+}
+
+@Composable
+fun SectionPart(
+    modifier: Modifier = Modifier,
+    sectionPartType: SectionPartType,
+    padding: PaddingValues = PaddingValues(
+        horizontal = LocalDimens.current.contentPadding
+    ),
+    inSectionPadding: PaddingValues = PaddingValues(
+        horizontal = LocalDimens.current.sectionPadding
+    ),
+    background: Color = LocalExtendedColors.current.sectionBackground,
+    borderColor: Color = LocalExtendedColors.current.sectionBorder,
+    strokeWidth: Dp = 1.dp,
+    cornerRadius: Dp = 12.dp,
+    withTopDivider: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = rememberSectionItemShape(sectionPartType)
     Box(
         modifier.let {
             if (sectionPartType != SectionPartType.SectionPartNone) {
-                it.padding(horizontal = horizontalPadding)
-                    .background(LocalExtendedColors.current.sectionBackground, shape)
-                    //.clip(shape)
+                it.padding(paddingValues = padding)
+                    .background(background, shape)
                     .let {
                         when(sectionPartType) {
                             SectionPartType.SectionPartTop -> it.borderWithoutBottomRounded(
                                 strokeWidth = strokeWidth,
-                                color = LocalExtendedColors.current.sectionBorder,
+                                color = borderColor,
                                 topCornerRadius = cornerRadius
                             )
                             SectionPartType.SectionPartBottom -> it.borderWithoutTopRounded(
                                 strokeWidth = strokeWidth,
-                                color = LocalExtendedColors.current.sectionBorder,
-                                bottomCornerRadius = cornerRadius
+                                color = borderColor,
+                                bottomCornerRadius = cornerRadius,
+                                withTopDivider = withTopDivider,
+                                dividerPadding = LocalDimens.current.halfOfContentPadding
                             )
                             SectionPartType.SectionPartMiddle -> it.borderWithoutHorizontal(
                                 strokeWidth = strokeWidth,
-                                color = LocalExtendedColors.current.sectionBorder,
+                                color = borderColor,
                             )
                         }
                     }
+                    .padding(paddingValues = inSectionPadding)
             } else {
-                it
+                it.padding(padding)
             }
         },
         content = content
@@ -531,7 +567,9 @@ fun Modifier.borderWithoutHorizontal(
 fun Modifier.borderWithoutTopRounded(
     strokeWidth: Dp,
     color: Color,
-    bottomCornerRadius: Dp
+    bottomCornerRadius: Dp,
+    withTopDivider: Boolean,
+    dividerPadding: Dp = 0.dp,
 ): Modifier = this.drawBehind {
     val strokePx = strokeWidth.toPx()
     val halfStroke = strokePx / 2f
@@ -574,6 +612,11 @@ fun Modifier.borderWithoutTopRounded(
 
         // Up to top-right
         lineTo(size.width - halfStroke, 0f)
+
+        if (withTopDivider) {
+            moveTo(dividerPadding.toPx(), 0f)
+            lineTo(size.width - dividerPadding.toPx(), 0f)
+        }
     }
 
     drawPath(

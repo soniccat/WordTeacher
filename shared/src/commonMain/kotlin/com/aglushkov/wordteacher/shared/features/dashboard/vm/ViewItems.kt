@@ -89,6 +89,7 @@ class DashboardOpenCardSetsItem(
 class HintViewItem(
     hintType: HintType,
     val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
+    val isPrimary: Boolean = false,
 ): BaseViewItem<HintType>(hintType, Type) {
     companion object {
         const val Type = 1204
@@ -96,7 +97,8 @@ class HintViewItem(
 
     override fun equalsByContent(other: BaseViewItem<*>): Boolean {
         return super.equalsByContent(other) &&
-            sectionPartType == (other as HintViewItem).sectionPartType
+            sectionPartType == (other as HintViewItem).sectionPartType &&
+            isPrimary == other.isPrimary
     }
 }
 

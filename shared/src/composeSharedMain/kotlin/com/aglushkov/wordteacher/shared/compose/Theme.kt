@@ -41,11 +41,17 @@ data class ExtendedColors(
     val blockTitle: Color,
     val listTitle: Color,
     val listSubtitle: Color,
+    val listDivider: Color,
+
+    val sectionBackgroundPrimary: Color,
+    val sectionBorderPrimary: Color,
     val sectionBackground: Color,
     val sectionBorder: Color,
 
-    val hitBackground: Color,
-    val hitBorder: Color,
+    val hintBackgroundPrimary: Color,
+    val hintBorderPrimary: Color,
+    val hintBackground: Color,
+    val hintBorder: Color,
     val hintTextColor: Color,
 )
 
@@ -53,11 +59,17 @@ val LightExtendedColors = ExtendedColors(
     blockTitle = primary22Light,
     listTitle = primary22Light,
     listSubtitle = primary15Light,
-    sectionBackground = primary3Light,
-    sectionBorder = primary10Light,
+    listDivider = primary11Light,
 
-    hitBackground = primary6Light,
-    hitBorder = primary10Light,
+    sectionBackgroundPrimary = primary3Light,
+    sectionBorderPrimary = primary10Light,
+    sectionBackground = Color.White,
+    sectionBorder = primary9Light,
+
+    hintBackgroundPrimary = primary6Light,
+    hintBorderPrimary = primary10Light,
+    hintBackground = primary2Light,
+    hintBorder = primary10Light,
     hintTextColor = primary15Light,
 )
 
@@ -65,11 +77,17 @@ val DarkExtendedColors = ExtendedColors(
     blockTitle = primary22Light,
     listTitle = primary22Light,
     listSubtitle = primary15Light,
-    sectionBackground = primary3Light,
-    sectionBorder = primary10Light,
+    listDivider = primary11Light,
 
-    hitBackground = primary6Light,
-    hitBorder = primary10Light,
+    sectionBackgroundPrimary = primary3Light,
+    sectionBorderPrimary = primary10Light,
+    sectionBackground = Color.White,
+    sectionBorder = primary9Light,
+
+    hintBackgroundPrimary = primary6Light,
+    hintBorderPrimary = primary10Light,
+    hintBackground = primary2Light,
+    hintBorder = primary10Light,
     hintTextColor = primary15Light,
 )
 
