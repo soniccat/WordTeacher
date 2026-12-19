@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.compose.Header
 import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetItemView
@@ -66,6 +67,8 @@ import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.toAnnotatedString
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
+import com.aglushkov.wordteacher.shared.general.views.CustomListItem
+import com.aglushkov.wordteacher.shared.general.views.CustomTextListItemVerticalPaddings
 import com.aglushkov.wordteacher.shared.general.views.DownloadForOfflineButton
 import com.aglushkov.wordteacher.shared.general.views.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
@@ -143,6 +146,7 @@ fun dashboardItem(
             vm.onCardSetClicked(item)
         },
         item,
+        isPremium = true,
         subtitlePrefix = { size: Int ->
             if (size > 0) {
                 "$size words:"
@@ -177,6 +181,7 @@ fun dashboardItem(
             vm.onArticleClicked(item)
         },
         item,
+        sectionPartType = item.sectionPartType,
     )
     is DashboardCategoriesViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
@@ -322,19 +327,11 @@ fun dashboardItem(
         )
     }
     is SettingsViewTitleItem -> {
-        SectionPart(
-            Modifier.padding(top = 14.dp),
+        Header(
+            item.firstItem().resolve(),
             item.sectionPartType,
-        ) {
-            ListItem(
-                text = {
-                    Text(
-                        item.firstItem().resolve(),
-                        style = LocalAppTypography.current.settingsTitle,
-                    )
-                }
-            )
-        }
+            item.isPrimary,
+        )
     }
     is WordLoadingViewItem -> {
         Box(Modifier.fillMaxWidth().padding(LocalDimens.current.contentPadding), contentAlignment = Alignment.Center) {
@@ -344,22 +341,17 @@ fun dashboardItem(
     is HintViewItem -> {
         SectionPart(
             sectionPartType = item.sectionPartType,
+            isPrimary = item.isPrimary,
         ) {
-            val horizontalPadding = if (item.sectionPartType == SectionPartType.SectionPartNone) {
-                LocalDimens.current.contentPadding
-            } else {
-                LocalDimens.current.halfOfContentPadding
-            }
             HintView(
                 hintType = item.firstItem(),
                 contentPadding = PaddingValues(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
                     top = if (item.firstItem() == HintType.Introduction)
                         LocalDimens.current.contentPadding
                     else
                         0.dp,
                 ),
+                isPrimary = item.isPrimary,
                 onHidden = { vm.onHintClicked(item.firstItem()) }
             )
         }

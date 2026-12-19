@@ -8,7 +8,11 @@ enum class SectionPartType {
     SectionPartNone,
     SectionPartTop,
     SectionPartMiddle,
-    SectionPartBottom,
+    SectionPartBottom, ;
+
+    fun isNone(): Boolean {
+        return this == SectionPartNone
+    }
 }
 
 class CardSetViewItem(

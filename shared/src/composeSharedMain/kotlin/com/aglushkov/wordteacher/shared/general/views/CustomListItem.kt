@@ -19,11 +19,27 @@ import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.LocalDimens
 
 @Composable
+fun CustomTextListItemVerticalPaddings() = PaddingValues(
+    top = LocalDimens.current.contentPadding,
+    bottom = LocalDimens.current.contentPadding
+)
+
+@Composable
 fun CustomTextListItem(
     modifier: Modifier = Modifier,
     trailing: @Composable (BoxScope.() -> Unit)? = null,
     title: String,
-    subtitle: String? = null
+    subtitle: String? = null,
+    contentPadding: PaddingValues = PaddingValues(
+        start = LocalDimens.current.contentPadding,
+        top = LocalDimens.current.halfOfContentPadding,
+        end = if (trailing == null) {
+            LocalDimens.current.contentPadding
+        } else {
+            LocalDimens.current.halfOfContentPadding
+        },
+        bottom = LocalDimens.current.halfOfContentPadding
+    ),
 ) {
     CustomListItem(
         modifier = modifier,
@@ -37,7 +53,8 @@ fun CustomTextListItem(
                     style = LocalAppTypography.current.listItemSubtitle,
                 )
             }
-        }
+        },
+        contentPadding = contentPadding,
     ) {
         Text(
             text = title,
@@ -52,6 +69,16 @@ fun CustomAnnotatedTextListItem(
     trailing: @Composable (BoxScope.() -> Unit)? = null,
     title: String,
     subtitle: AnnotatedString? = null,
+    contentPadding: PaddingValues = PaddingValues(
+        start = LocalDimens.current.contentPadding,
+        top = LocalDimens.current.halfOfContentPadding,
+        end = if (trailing == null) {
+            LocalDimens.current.contentPadding
+        } else {
+            LocalDimens.current.halfOfContentPadding
+        },
+        bottom = LocalDimens.current.halfOfContentPadding
+    ),
 ) {
     CustomListItem(
         modifier = modifier,
@@ -65,7 +92,8 @@ fun CustomAnnotatedTextListItem(
                     style = LocalAppTypography.current.listItemSubtitle,
                 )
             }
-        }
+        },
+        contentPadding = contentPadding,
     ) {
         Text(
             text = title,
@@ -102,9 +130,7 @@ fun CustomListItem(
             if (secondaryContent == null) {
                 content()
             } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                Column {
                     content()
                     secondaryContent()
                 }

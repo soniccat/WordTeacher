@@ -291,11 +291,12 @@ open class DashboardVMIMpl(
                 resultList.add(
                     SettingsViewTitleItem(
                         StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
-                        SectionPartType.SectionPartTop
+                        SectionPartType.SectionPartTop,
+                        isPrimary = true,
                     )
                 )
                 if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)) {
-                    resultList.add(HintViewItem(HintType.DashboardUsersCardSets, SectionPartType.SectionPartMiddle))
+                    resultList.add(HintViewItem(HintType.DashboardUsersCardSets, SectionPartType.SectionPartMiddle, true))
                 }
                 cardSets.onEachIndexed { index, cardSet ->
                     resultList.add(
@@ -327,13 +328,18 @@ open class DashboardVMIMpl(
                     if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersArticles)) {
                         resultList.add(HintViewItem(HintType.DashboardUsersArticles))
                     }
-                    articles.onEach { article ->
+                    articles.onEachIndexed { index, article ->
                         resultList.add(
                             ArticleViewItem(
                                 article.id,
                                 article.name,
                                 timeSource.stringDate(article.date),
-                                article.isRead
+                                article.isRead,
+                                sectionPartType = if (index == articles.lastIndex) {
+                                    SectionPartType.SectionPartMiddle
+                                } else {
+                                    SectionPartType.SectionPartBottom
+                                }
                             )
                         )
                     }

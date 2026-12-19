@@ -13,6 +13,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticlesVM
+import com.aglushkov.wordteacher.shared.features.cardsets.views.SectionPart
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
 import com.aglushkov.wordteacher.shared.general.LocalDimens
 import com.aglushkov.wordteacher.shared.general.LocalDimensWord
@@ -20,6 +22,7 @@ import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
+import com.aglushkov.wordteacher.shared.general.views.CustomTextListItemVerticalPaddings
 import com.aglushkov.wordteacher.shared.general.views.DeletableCell
 import com.aglushkov.wordteacher.shared.general.views.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
@@ -141,12 +144,19 @@ fun ArticleTitleView(
 @Composable
 fun ArticleTitleView(
     modifier: Modifier,
-    articleViewItem: ArticleViewItem
+    articleViewItem: ArticleViewItem,
+    sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
 ) {
-    CustomAnnotatedTextListItem(
-        modifier = modifier.alpha(
+    SectionPart(
+        modifier.alpha(
             if (articleViewItem.isRead) 0.5f else 1.0f
         ),
-        title = articleViewItem.name,
-    )
+        sectionPartType,
+        withTopDivider = true,
+    ) {
+        CustomAnnotatedTextListItem(
+            title = articleViewItem.name,
+            contentPadding = CustomTextListItemVerticalPaddings(),
+        )
+    }
 }
