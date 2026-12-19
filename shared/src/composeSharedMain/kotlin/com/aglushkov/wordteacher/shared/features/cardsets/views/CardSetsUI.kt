@@ -15,19 +15,29 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
+import com.aglushkov.wordteacher.shared.compose.applyBlurMaskFilter
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetsVM
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CreateCardSetViewItem
@@ -494,11 +504,75 @@ fun SectionPart(
     withTopDivider: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val shape = rememberSectionItemShape(sectionPartType)
+    val dividerPadding = LocalDimens.current.halfOfContentPadding
+    val shadowElevation = 4.dp
+    val shape = rememberSectionItemShape(sectionPartType, cornerRadius)
     Box(
         modifier.let {
             if (sectionPartType != SectionPartType.SectionPartNone) {
                 it.padding(paddingValues = padding)
+//                    .clip(shape)
+                    .drawWithCache {
+                        val shadowPadding = shadowElevation.toPx() * 4
+//                        clipRect(
+//                            left = -10.dp.toPx(),
+//                            top = -shadowPadding,
+//                            right = size.width + 10.dp.toPx(),
+//                            bottom = size.height + shadowPadding,
+//                        ) {
+//                            this@drawWithContent.drawContent()
+//                        }
+//                        val blockInnerShadowPath = Path().apply {
+//                            if (sectionPartType == SectionPartType.SectionPartMiddle || sectionPartType == SectionPartType.SectionPartBottom) {
+//                                // Block shadow bleeding upward onto the item above
+//                                addRect(Rect(left = 0f, top = -shadowPadding, right = size.width, bottom = 0f))
+//                            }
+//                            if (sectionPartType == SectionPartType.SectionPartTop || sectionPartType == SectionPartType.SectionPartMiddle) {
+//                                // Block shadow bleeding downward onto the item below
+//                                addRect(Rect(left = 0f, top = size.height, right = size.width, bottom = size.height + shadowPadding))
+//                            }
+//                        }
+//
+//                        clipPath(path = blockInnerShadowPath, clipOp = ClipOp.Difference) {
+//                            this@drawWithContent.drawContent()
+//                        }
+
+                        val blurPx = 4.dp.toPx()
+                        val offsetYPx = 2.dp.toPx()
+//                        val shape = position.toShape(cornerRadius)
+                        val outline = shape.createOutline(size, layoutDirection, this)
+
+                        val paint = Paint().apply {
+                            applyBlurMaskFilter(
+                                blurPx
+                            )
+                        }
+
+                        // Clip only the upward shadow bleed on Middle/Bottom items when offsetY < blurPx
+                        val clipTop = if (sectionPartType == SectionPartType.SectionPartTop /*|| sectionPartType == SectionPartType.SectionPartMiddle*/) -blurPx * 2 else 0f
+
+                        onDrawBehind {
+                            drawIntoCanvas { canvas ->
+                                canvas.save()
+                                canvas.clipRect(
+                                    left = -blurPx * 2,
+                                    top = clipTop,
+                                    right = size.width + blurPx * 2,
+                                    bottom = size.height + blurPx * 2
+                                )
+                                canvas.translate(0f, offsetYPx)
+                                canvas.drawOutline(outline, paint)
+                                canvas.restore()
+                            }
+                        }
+                    }
+//                    .graphicsLayer {
+//                        this.shadowElevation = shadowElevation.toPx()
+//                        this.shape = shape
+//                        this.clip = true
+//                    }
+//                    .background(Color.White)
+//                    .shadow(elevation = 5.dp, shape = shape, clip = false)
                     .background(background, shape)
                     .let {
                         when(sectionPartType) {
@@ -517,6 +591,18 @@ fun SectionPart(
                             SectionPartType.SectionPartMiddle -> it.borderWithoutHorizontal(
                                 strokeWidth = strokeWidth,
                                 color = borderColor,
+                            )
+                        }
+                    }.drawWithContent {
+                        drawContent()
+
+                        if (sectionPartType == SectionPartType.SectionPartBottom || sectionPartType == SectionPartType.SectionPartMiddle) {
+                            val strokeWidth = 1.dp.toPx()
+                            drawLine(
+                                color = Color.LightGray,
+                                start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
+                                end = Offset(size.width - 2*dividerPadding.toPx(), strokeWidth / 2f),
+                                strokeWidth = strokeWidth
                             )
                         }
                     }
@@ -613,10 +699,10 @@ fun Modifier.borderWithoutTopRounded(
         // Up to top-right
         lineTo(size.width - halfStroke, 0f)
 
-        if (withTopDivider) {
-            moveTo(dividerPadding.toPx(), 0f)
-            lineTo(size.width - dividerPadding.toPx(), 0f)
-        }
+//        if (withTopDivider) {
+//            moveTo(dividerPadding.toPx(), 1.dp.toPx())
+//            lineTo(size.width - dividerPadding.toPx(), 1.dp.toPx())
+//        }
     }
 
     drawPath(
