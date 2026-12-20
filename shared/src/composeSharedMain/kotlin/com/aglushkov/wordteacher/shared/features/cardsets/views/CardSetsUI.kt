@@ -14,16 +14,14 @@ import androidx.compose.material.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -32,7 +30,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -459,12 +456,18 @@ fun SectionPart(
     inSectionPadding: PaddingValues = PaddingValues(
         horizontal = LocalDimens.current.sectionPadding
     ),
-    isPrimary: Boolean,
+    isPrimary: Boolean = false,
+    withShadow: Boolean = isPrimary,
     strokeWidth: Dp = 1.dp,
     cornerRadius: Dp = 12.dp,
     withTopDivider: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val borderColor = if (isPrimary) {
+        LocalExtendedColors.current.sectionBorderPrimary
+    } else {
+        LocalExtendedColors.current.sectionBorder
+    }
     SectionPart(
         modifier,
         sectionPartType,
@@ -475,20 +478,21 @@ fun SectionPart(
         } else {
             LocalExtendedColors.current.sectionBackground
         },
-        borderColor = if (isPrimary) {
-            LocalExtendedColors.current.sectionBorderPrimary
-        } else {
-            LocalExtendedColors.current.sectionBorder
-        },
+        borderColor = borderColor,
         strokeWidth,
         cornerRadius,
-        withTopDivider,
-        content
+        dividerColor = if (withTopDivider) {
+            borderColor
+        } else {
+            null
+        },
+        withShadow = withShadow,
+        content = content,
     )
 }
 
 @Composable
-fun SectionPart(
+private fun SectionPart(
     modifier: Modifier = Modifier,
     sectionPartType: SectionPartType,
     padding: PaddingValues = PaddingValues(
@@ -501,110 +505,85 @@ fun SectionPart(
     borderColor: Color = LocalExtendedColors.current.sectionBorder,
     strokeWidth: Dp = 1.dp,
     cornerRadius: Dp = 12.dp,
-    withTopDivider: Boolean = false,
+    dividerColor: Color? = null,
+    dividerPadding: Dp = LocalDimens.current.halfOfContentPadding,
+    withShadow: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val dividerPadding = LocalDimens.current.halfOfContentPadding
-    val shadowElevation = 4.dp
     val shape = rememberSectionItemShape(sectionPartType, cornerRadius)
     Box(
         modifier.let {
             if (sectionPartType != SectionPartType.SectionPartNone) {
                 it.padding(paddingValues = padding)
-//                    .clip(shape)
-                    .drawWithCache {
-                        val shadowPadding = shadowElevation.toPx() * 4
-//                        clipRect(
-//                            left = -10.dp.toPx(),
-//                            top = -shadowPadding,
-//                            right = size.width + 10.dp.toPx(),
-//                            bottom = size.height + shadowPadding,
-//                        ) {
-//                            this@drawWithContent.drawContent()
-//                        }
-//                        val blockInnerShadowPath = Path().apply {
-//                            if (sectionPartType == SectionPartType.SectionPartMiddle || sectionPartType == SectionPartType.SectionPartBottom) {
-//                                // Block shadow bleeding upward onto the item above
-//                                addRect(Rect(left = 0f, top = -shadowPadding, right = size.width, bottom = 0f))
-//                            }
-//                            if (sectionPartType == SectionPartType.SectionPartTop || sectionPartType == SectionPartType.SectionPartMiddle) {
-//                                // Block shadow bleeding downward onto the item below
-//                                addRect(Rect(left = 0f, top = size.height, right = size.width, bottom = size.height + shadowPadding))
-//                            }
-//                        }
-//
-//                        clipPath(path = blockInnerShadowPath, clipOp = ClipOp.Difference) {
-//                            this@drawWithContent.drawContent()
-//                        }
+                    .run {
+                        if (withShadow) {
+                            drawWithCache {
+                                val blurPx = 4.dp.toPx()
+                                val offsetYPx = 2.dp.toPx()
+                                val outline = shape.createOutline(size, layoutDirection, this)
+                                val paint = Paint().apply {
+                                    applyBlurMaskFilter(
+                                        blurPx
+                                    )
+                                }
 
-                        val blurPx = 4.dp.toPx()
-                        val offsetYPx = 2.dp.toPx()
-//                        val shape = position.toShape(cornerRadius)
-                        val outline = shape.createOutline(size, layoutDirection, this)
-
-                        val paint = Paint().apply {
-                            applyBlurMaskFilter(
-                                blurPx
-                            )
-                        }
-
-                        // Clip only the upward shadow bleed on Middle/Bottom items when offsetY < blurPx
-                        val clipTop = if (sectionPartType == SectionPartType.SectionPartTop /*|| sectionPartType == SectionPartType.SectionPartMiddle*/) -blurPx * 2 else 0f
-
-                        onDrawBehind {
-                            drawIntoCanvas { canvas ->
-                                canvas.save()
-                                canvas.clipRect(
-                                    left = -blurPx * 2,
-                                    top = clipTop,
-                                    right = size.width + blurPx * 2,
-                                    bottom = size.height + blurPx * 2
-                                )
-                                canvas.translate(0f, offsetYPx)
-                                canvas.drawOutline(outline, paint)
-                                canvas.restore()
+                                // Clip only the upward shadow bleed on Middle/Bottom items when offsetY < blurPx
+                                //val clipTop = if (sectionPartType == SectionPartType.SectionPartTop /*|| sectionPartType == SectionPartType.SectionPartMiddle*/) -blurPx * 2 else 0f
+                                onDrawBehind {
+                                    drawIntoCanvas { canvas ->
+                                        canvas.save()
+                                        canvas.clipRect(
+                                            left = -blurPx * 2,
+                                            top = 0.0f,
+                                            right = size.width + blurPx * 2,
+                                            bottom = size.height + blurPx * 2
+                                        )
+                                        canvas.translate(0f, offsetYPx)
+                                        canvas.drawOutline(outline, paint)
+                                        canvas.restore()
+                                    }
+                                }
                             }
+                        } else {
+                            this
                         }
                     }
-//                    .graphicsLayer {
-//                        this.shadowElevation = shadowElevation.toPx()
-//                        this.shape = shape
-//                        this.clip = true
-//                    }
-//                    .background(Color.White)
-//                    .shadow(elevation = 5.dp, shape = shape, clip = false)
                     .background(background, shape)
-                    .let {
+                    .run {
                         when(sectionPartType) {
-                            SectionPartType.SectionPartTop -> it.borderWithoutBottomRounded(
+                            SectionPartType.SectionPartTop -> topRoundedBorder(
                                 strokeWidth = strokeWidth,
                                 color = borderColor,
                                 topCornerRadius = cornerRadius
                             )
-                            SectionPartType.SectionPartBottom -> it.borderWithoutTopRounded(
+                            SectionPartType.SectionPartBottom -> bottomRoundedBorder(
                                 strokeWidth = strokeWidth,
                                 color = borderColor,
                                 bottomCornerRadius = cornerRadius,
-                                withTopDivider = withTopDivider,
-                                dividerPadding = LocalDimens.current.halfOfContentPadding
                             )
-                            SectionPartType.SectionPartMiddle -> it.borderWithoutHorizontal(
+                            SectionPartType.SectionPartMiddle -> borderWithoutHorizontal(
                                 strokeWidth = strokeWidth,
                                 color = borderColor,
                             )
                         }
-                    }.drawWithContent {
-                        drawContent()
+                    }
+                    // divider
+                    .run {
+                        dividerColor?.let { color ->
+                            drawWithContent {
+                                drawContent()
 
-                        if (sectionPartType == SectionPartType.SectionPartBottom || sectionPartType == SectionPartType.SectionPartMiddle) {
-                            val strokeWidth = 1.dp.toPx()
-                            drawLine(
-                                color = Color.LightGray,
-                                start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
-                                end = Offset(size.width - 2*dividerPadding.toPx(), strokeWidth / 2f),
-                                strokeWidth = strokeWidth
-                            )
-                        }
+                                if (sectionPartType == SectionPartType.SectionPartBottom || sectionPartType == SectionPartType.SectionPartMiddle) {
+                                    val strokeWidth = 1.dp.toPx()
+                                    drawLine(
+                                        color = color,
+                                        start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
+                                        end = Offset(size.width - 2*dividerPadding.toPx(), strokeWidth / 2f),
+                                        strokeWidth = strokeWidth
+                                    )
+                                }
+                            }
+                        } ?: this
                     }
                     .padding(paddingValues = inSectionPadding)
             } else {
@@ -650,12 +629,10 @@ fun Modifier.borderWithoutHorizontal(
     )
 }
 
-fun Modifier.borderWithoutTopRounded(
+fun Modifier.bottomRoundedBorder(
     strokeWidth: Dp,
     color: Color,
     bottomCornerRadius: Dp,
-    withTopDivider: Boolean,
-    dividerPadding: Dp = 0.dp,
 ): Modifier = this.drawBehind {
     val strokePx = strokeWidth.toPx()
     val halfStroke = strokePx / 2f
@@ -698,11 +675,6 @@ fun Modifier.borderWithoutTopRounded(
 
         // Up to top-right
         lineTo(size.width - halfStroke, 0f)
-
-//        if (withTopDivider) {
-//            moveTo(dividerPadding.toPx(), 1.dp.toPx())
-//            lineTo(size.width - dividerPadding.toPx(), 1.dp.toPx())
-//        }
     }
 
     drawPath(
@@ -712,7 +684,7 @@ fun Modifier.borderWithoutTopRounded(
     )
 }
 
-fun Modifier.borderWithoutBottomRounded(
+fun Modifier.topRoundedBorder(
     strokeWidth: Dp,
     color: Color,
     topCornerRadius: Dp
