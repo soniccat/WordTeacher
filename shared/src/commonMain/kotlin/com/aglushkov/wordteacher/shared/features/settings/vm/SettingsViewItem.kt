@@ -13,7 +13,7 @@ class SettingsViewTitleItem(
     title: StringResourceWrapper,
     val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
     val isPrimary: Boolean = false,
-    val withShadow: Boolean = false,
+    val withShadow: Boolean = isPrimary,
 ) : BaseViewItem<StringResourceWrapper>(title, Type) {
     companion object {
         const val Type = 1000

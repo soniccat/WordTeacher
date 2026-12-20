@@ -134,14 +134,15 @@ fun ArticleTitleView(
         onClick,
         onDeleted
     ) {
-        ArticleTitleView(Modifier, articleViewItem)
+        ArticleTitleView(articleViewItem)
     }
 }
 
 @Composable
 fun ArticleTitleView(
-    modifier: Modifier,
     articleViewItem: ArticleViewItem,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
     withTopDivider: Boolean = false,
     withShadow: Boolean = false,
@@ -151,6 +152,7 @@ fun ArticleTitleView(
             if (articleViewItem.isRead) 0.5f else 1.0f
         ),
         sectionPartType,
+        onClick = onClick,
         withShadow = withShadow,
         withTopDivider = withTopDivider,
     ) {

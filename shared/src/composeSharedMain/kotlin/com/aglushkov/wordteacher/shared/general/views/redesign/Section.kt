@@ -1,6 +1,7 @@
 package com.aglushkov.wordteacher.shared.general.views.redesign
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
@@ -32,6 +34,7 @@ import com.aglushkov.wordteacher.shared.general.LocalDimens
 fun SectionPart(
     modifier: Modifier = Modifier,
     sectionPartType: SectionPartType,
+    onClick: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(
         horizontal = LocalDimens.current.contentPadding
     ),
@@ -53,6 +56,7 @@ fun SectionPart(
     SectionPart(
         modifier,
         sectionPartType,
+        onClick,
         padding,
         inSectionPadding,
         background = if (isPrimary) {
@@ -81,6 +85,7 @@ fun SectionPart(
 private fun SectionPart(
     modifier: Modifier = Modifier,
     sectionPartType: SectionPartType,
+    onClick: (() -> Unit)? = null,
     padding: PaddingValues = PaddingValues(
         horizontal = LocalDimens.current.contentPadding
     ),
@@ -101,37 +106,52 @@ private fun SectionPart(
         modifier.run {
             if (sectionPartType != SectionPartType.SectionPartNone) {
                 padding(paddingValues = padding)
-                    .run {
-                        if (sectionPartType == SectionPartType.SectionPartTop) {
-                            topRoundedShadowAndBorder(
-                                cornerRadius,
-                                shadowSize = shadowSize,
-                                borderColor = borderColor,
-                                borderWidth = borderWidth,
-                            )
-                        } else if (sectionPartType == SectionPartType.SectionPartBottom) {
-                            bottomRoundedShadowAndBorder(
-                                cornerRadius,
-                                shadowSize = shadowSize,
-                                borderColor = borderColor,
-                                borderWidth = borderWidth,
-                                dividerColor = dividerColor,
-                                dividerPadding = dividerPadding
-                            )
-                        } else {
-                            horizontalShadowAndBorder(
-                                shadowSize = shadowSize,
-                                borderColor = borderColor,
-                                borderWidth = borderWidth,
-                                dividerColor = dividerColor,
-                                dividerPadding = dividerPadding
-                            )
-                        }
+                .run {
+                    if (sectionPartType == SectionPartType.SectionPartTop) {
+                        topRoundedShadowAndBorder(
+                            cornerRadius,
+                            shadowSize = shadowSize,
+                            borderColor = borderColor,
+                            borderWidth = borderWidth,
+                        )
+                    } else if (sectionPartType == SectionPartType.SectionPartBottom) {
+                        bottomRoundedShadowAndBorder(
+                            cornerRadius,
+                            shadowSize = shadowSize,
+                            borderColor = borderColor,
+                            borderWidth = borderWidth,
+                            dividerColor = dividerColor,
+                            dividerPadding = dividerPadding
+                        )
+                    } else {
+                        horizontalShadowAndBorder(
+                            shadowSize = shadowSize,
+                            borderColor = borderColor,
+                            borderWidth = borderWidth,
+                            dividerColor = dividerColor,
+                            dividerPadding = dividerPadding
+                        )
                     }
-                    .background(background, shape)
-                    .padding(paddingValues = inSectionPadding)
+                }
+                .background(background, shape)
+                .clip(shape)
+                .run {
+                    if (onClick != null) {
+                        clickable(onClick = onClick)
+                    } else {
+                        this
+                    }
+                }
+                .padding(paddingValues = inSectionPadding)
             } else {
-                padding(padding)
+                run {
+                    if (onClick != null) {
+                        clickable(onClick = onClick)
+                    } else {
+                        this
+                    }
+                }
+                .padding(padding)
             }
         },
         content = content

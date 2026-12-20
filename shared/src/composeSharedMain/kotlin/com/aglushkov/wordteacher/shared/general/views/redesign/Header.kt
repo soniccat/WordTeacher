@@ -25,7 +25,7 @@ fun Header(
     ) {
         Text(
             modifier = Modifier.padding(
-                vertical = LocalDimens.current.halfOfContentPadding,
+                top = LocalDimens.current.contentPadding,
             ),
             text = text,
             style = LocalAppTypography.current.settingsTitle,

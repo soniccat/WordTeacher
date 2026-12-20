@@ -308,7 +308,7 @@ open class DashboardVMIMpl(
                             } else {
                                 SectionPartType.SectionPartMiddle
                             },
-                            withTopDivider = index != 0 || !needCardSetHint
+                            withTopDivider = index != 0
                         )
                     )
                 }
@@ -350,7 +350,7 @@ open class DashboardVMIMpl(
                                 } else {
                                     SectionPartType.SectionPartMiddle
                                 },
-                                withTopDivider = index != 0 || !needArticleHint,
+                                withTopDivider = index != 0,
                                 withShadow = true,
                             )
                         )

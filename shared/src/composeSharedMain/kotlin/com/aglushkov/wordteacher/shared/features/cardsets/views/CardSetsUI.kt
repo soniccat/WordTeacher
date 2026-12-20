@@ -346,7 +346,7 @@ fun CardSetWithTotalProgressItemView(
         CardSetWithTotalProgressItemView(
             Modifier,
             item,
-            onStartLearningClick,
+            onStartLearningClick = onStartLearningClick,
         )
     }
 }
@@ -355,11 +355,13 @@ fun CardSetWithTotalProgressItemView(
 fun CardSetWithTotalProgressItemView(
     modifier: Modifier = Modifier,
     item: CardSetViewItem,
+    onClick: (() -> Unit)? = null,
     onStartLearningClick: () -> Unit = {},
 ) {
     CardSetItemView(
         modifier = modifier,
         item = item,
+        onClick = onClick,
         subtitlePrefix = { size: Int ->
             if (item.readyToLearnProgress >= 1.0f) {
                 "$size words:"
@@ -381,8 +383,9 @@ fun CardSetWithTotalProgressItemView(
 
 @Composable
 fun CardSetItemView(
-    modifier: Modifier = Modifier,
     item: CardSetViewItem,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     isPremium: Boolean = false,
     withTopDivider: Boolean = false,
     subtitlePrefix: (Int) -> String = { size: Int ->
@@ -397,6 +400,7 @@ fun CardSetItemView(
     SectionPart(
         modifier = modifier,
         sectionPartType = item.sectionPartType,
+        onClick = onClick,
         withTopDivider = withTopDivider,
         isPrimary = isPremium
     ) {

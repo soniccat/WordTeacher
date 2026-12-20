@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,8 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.views.redesign.Header
-import com.aglushkov.wordteacher.shared.general.views.redesign.SectionPart
 import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetItemView
@@ -65,6 +66,7 @@ import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListIte
 import com.aglushkov.wordteacher.shared.general.views.DownloadForOfflineButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
+import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
 import org.jetbrains.compose.resources.stringResource
@@ -91,8 +93,14 @@ fun DashboardUI(
     ) {
         Column {
             TopAppBar(
-                title = { Text(stringResource(Res.string.dashboard_title)) },
+                title = {
+                    Text(
+                        stringResource(Res.string.dashboard_title),
+                        style = LocalAppTypography.current.topbarTitle
+                    )
+                },
             )
+            BarDivider()
 
             if (items?.isNotEmpty() == true) {
                 val cardSetTagsScrollState = rememberScrollState()
@@ -135,10 +143,10 @@ fun dashboardItem(
     cardSetTagsScrollState: ScrollState,
 ) = when(item) {
     is CardSetViewItem -> CardSetItemView(
-        Modifier.clickable {
+        item,
+        onClick = {
             vm.onCardSetClicked(item)
         },
-        item,
         isPremium = true,
         withTopDivider = item.withTopDivider,
         subtitlePrefix = { size: Int ->
@@ -155,11 +163,11 @@ fun dashboardItem(
         }
     )
     is ArticleViewItem -> ArticleTitleView(
-        Modifier.clickable {
-            vm.onArticleClicked(item)
-        },
         item,
         sectionPartType = item.sectionPartType,
+        onClick = {
+            vm.onArticleClicked(item)
+        },
         withTopDivider = item.withTopDivider,
         withShadow = item.withShadow,
     )
@@ -322,11 +330,7 @@ fun dashboardItem(
     is HintViewItem -> {
         HintView(
             hintType = item.firstItem(),
-            topInnerPadding = if (item.firstItem() == HintType.Introduction) {
-                LocalDimens.current.contentPadding
-            } else {
-                0.dp
-            },
+            topInnerPadding = LocalDimens.current.halfOfContentPadding,
             sectionPartType = item.sectionPartType,
             isPrimary = item.isPrimary,
             withShadow = item.firstItem() == HintType.DashboardUsersArticles,
