@@ -23,6 +23,7 @@ class CardSetViewItem(
     val totalProgress: Float = 0f,
     val terms: List<String> = emptyList(),
     val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
+    val withTopDivider: Boolean = true,
 ): BaseViewItem<Long>(cardSetId, Type) {
     companion object {
         const val Type = 400
@@ -35,7 +36,8 @@ class CardSetViewItem(
                 date == other.date &&
                 readyToLearnProgress == other.readyToLearnProgress &&
                 totalProgress == other.totalProgress &&
-                sectionPartType == other.sectionPartType
+                sectionPartType == other.sectionPartType &&
+                withTopDivider == other.withTopDivider
     }
 }
 

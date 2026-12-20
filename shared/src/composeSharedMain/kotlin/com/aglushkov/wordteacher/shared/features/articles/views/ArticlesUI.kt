@@ -146,13 +146,14 @@ fun ArticleTitleView(
     modifier: Modifier,
     articleViewItem: ArticleViewItem,
     sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
+    withTopDivider: Boolean = false,
 ) {
     SectionPart(
         modifier.alpha(
             if (articleViewItem.isRead) 0.5f else 1.0f
         ),
         sectionPartType,
-        withTopDivider = true,
+        withTopDivider = withTopDivider,
     ) {
         CustomAnnotatedTextListItem(
             title = articleViewItem.name,

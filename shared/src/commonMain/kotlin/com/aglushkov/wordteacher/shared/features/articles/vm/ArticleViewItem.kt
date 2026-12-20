@@ -10,6 +10,7 @@ class ArticleViewItem(
     val date: String,
     val isRead: Boolean,
     val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
+    val withTopDivider: Boolean = true,
 ): BaseViewItem<Long>(articleId, Type) {
     companion object {
         const val Type = 200
@@ -18,6 +19,7 @@ class ArticleViewItem(
     override fun equalsByContent(other: BaseViewItem<*>): Boolean {
         return super.equalsByContent(other) && other is ArticleViewItem && date == other.date &&
                 isRead == other.isRead &&
-                sectionPartType == other.sectionPartType
+                sectionPartType == other.sectionPartType &&
+                withTopDivider == other.withTopDivider
     }
 }
