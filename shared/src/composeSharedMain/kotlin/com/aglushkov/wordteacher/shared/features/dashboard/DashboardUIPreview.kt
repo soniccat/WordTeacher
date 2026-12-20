@@ -50,16 +50,16 @@ private class DashboardVMPreview: DashboardVM {
         Resource.Loaded(
             listOf<BaseViewItem<*>>(
                 HintViewItem(HintType.Introduction),
-                SettingsViewTitleItem(
-                    StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
-                    SectionPartType.SectionPartTop,
-                    isPrimary = true,
-                ),
-                HintViewItem(
-                    HintType.DashboardUsersCardSets,
-                    sectionPartType = SectionPartType.SectionPartMiddle,
-                    isPrimary = true,
-                ),
+//                SettingsViewTitleItem(
+//                    StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
+//                    SectionPartType.SectionPartTop,
+//                    isPrimary = true,
+//                ),
+//                HintViewItem(
+//                    HintType.DashboardUsersCardSets,
+//                    sectionPartType = SectionPartType.SectionPartMiddle,
+//                    isPrimary = true,
+//                ),
                 CardSetViewItem(
                     1,
                     "Card set1",
@@ -67,7 +67,7 @@ private class DashboardVMPreview: DashboardVM {
                     0.8f,
                     0.5f,
                     listOf("word1", "word2"),
-                    sectionPartType = SectionPartType.SectionPartMiddle
+                    sectionPartType = SectionPartType.SectionPartTop
                 ),
                 CardSetViewItem(
                     1,
@@ -77,6 +77,9 @@ private class DashboardVMPreview: DashboardVM {
                     0.1f,
                     listOf("word3", "word4"),
                     sectionPartType = SectionPartType.SectionPartBottom
+                ),
+                SettingsViewTitleItem(
+                    StringResourceWrapper.String(Res.string.dashboard_reading_articles),
                 ),
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_reading_articles),
