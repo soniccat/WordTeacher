@@ -82,6 +82,7 @@ private class DashboardVMPreview: DashboardVM {
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_reading_articles),
                     SectionPartType.SectionPartTop,
+                    withShadow = true,
                 ),
                 HintViewItem(HintType.DashboardUsersArticles, SectionPartType.SectionPartMiddle),
                 ArticleViewItem(
@@ -91,6 +92,7 @@ private class DashboardVMPreview: DashboardVM {
                     false,
                     SectionPartType.SectionPartMiddle,
                     withTopDivider = false,
+                    withShadow = true,
                 ),
                 ArticleViewItem(
                     2,
@@ -98,6 +100,7 @@ private class DashboardVMPreview: DashboardVM {
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     false,
                     SectionPartType.SectionPartBottom,
+                    withShadow = true,
                 ),
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_headline_title)

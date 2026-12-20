@@ -13,6 +13,7 @@ class SettingsViewTitleItem(
     title: StringResourceWrapper,
     val sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
     val isPrimary: Boolean = false,
+    val withShadow: Boolean = false,
 ) : BaseViewItem<StringResourceWrapper>(title, Type) {
     companion object {
         const val Type = 1000
@@ -21,7 +22,8 @@ class SettingsViewTitleItem(
     override fun equalsByContent(other: BaseViewItem<*>): Boolean {
         return super.equalsByContent(other) &&
                 sectionPartType == (other as SettingsViewTitleItem).sectionPartType &&
-                isPrimary == other.isPrimary
+                isPrimary == other.isPrimary &&
+                withShadow == other.withShadow
     }
 }
 

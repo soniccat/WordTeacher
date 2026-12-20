@@ -53,6 +53,9 @@ data class ExtendedColors(
     val hintBackground: Color,
     val hintBorder: Color,
     val hintTextColor: Color,
+
+    val cardSetProgressBg: Color,
+    val cardSetProgressCurrent: Color,
 )
 
 val LightExtendedColors = ExtendedColors(
@@ -71,6 +74,9 @@ val LightExtendedColors = ExtendedColors(
     hintBackground = primary2Light,
     hintBorder = primary10Light,
     hintTextColor = primary15Light,
+
+    cardSetProgressBg = primary13Light,
+    cardSetProgressCurrent = primary17Light,
 )
 
 val DarkExtendedColors = ExtendedColors(
@@ -89,6 +95,9 @@ val DarkExtendedColors = ExtendedColors(
     hintBackground = primary2Light,
     hintBorder = primary10Light,
     hintTextColor = primary15Light,
+
+    cardSetProgressBg = primary13Light,
+    cardSetProgressCurrent = primary17Light,
 )
 
 @Composable

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +24,6 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.FilterChip
-import androidx.compose.material.ListItem
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
@@ -37,17 +35,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.aglushkov.wordteacher.shared.compose.Header
+import com.aglushkov.wordteacher.shared.general.views.redesign.Header
+import com.aglushkov.wordteacher.shared.general.views.redesign.SectionPart
 import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetItemView
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetSearchItemView
-import com.aglushkov.wordteacher.shared.features.cardsets.views.SectionPart
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
-import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCardSetTagsViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCategoriesViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardExpandViewItem
@@ -62,17 +58,14 @@ import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.LocalDimens
 import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
-import com.aglushkov.wordteacher.shared.general.resource.isLoaded
 import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.toAnnotatedString
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
-import com.aglushkov.wordteacher.shared.general.views.CustomListItem
-import com.aglushkov.wordteacher.shared.general.views.CustomTextListItemVerticalPaddings
 import com.aglushkov.wordteacher.shared.general.views.DownloadForOfflineButton
-import com.aglushkov.wordteacher.shared.general.views.HintView
+import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
-import com.aglushkov.wordteacher.shared.general.views.StartLearningButton
+import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.Res
@@ -156,24 +149,8 @@ fun dashboardItem(
             }
         },
         trailing = {
-            val side = 40.dp
-            Box(
-                modifier = Modifier.size(side, side)
-            ) {
-                CircularProgressIndicator(
-                    progress = 1.0f,
-                    modifier = Modifier.padding(5.dp),
-                    color = Color.LightGray.copy(alpha = 0.2f)
-                )
-                CircularProgressIndicator(
-                    progress = item.totalProgress,
-                    modifier = Modifier.padding(5.dp),
-                )
-                StartLearningButton(
-                    modifier = Modifier.clickable {
-                        vm.onCardSetStartLearningClicked(item)
-                    }
-                )
+            CardSetProgress(item.totalProgress) {
+                vm.onCardSetStartLearningClicked(item)
             }
         }
     )
@@ -184,6 +161,7 @@ fun dashboardItem(
         item,
         sectionPartType = item.sectionPartType,
         withTopDivider = item.withTopDivider,
+        withShadow = item.withShadow,
     )
     is DashboardCategoriesViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
@@ -333,6 +311,7 @@ fun dashboardItem(
             item.firstItem().resolve(),
             item.sectionPartType,
             item.isPrimary,
+            withShadow = item.withShadow
         )
     }
     is WordLoadingViewItem -> {
@@ -341,22 +320,18 @@ fun dashboardItem(
         }
     }
     is HintViewItem -> {
-        SectionPart(
+        HintView(
+            hintType = item.firstItem(),
+            topInnerPadding = if (item.firstItem() == HintType.Introduction) {
+                LocalDimens.current.contentPadding
+            } else {
+                0.dp
+            },
             sectionPartType = item.sectionPartType,
             isPrimary = item.isPrimary,
-        ) {
-            HintView(
-                hintType = item.firstItem(),
-                contentPadding = PaddingValues(
-                    top = if (item.firstItem() == HintType.Introduction)
-                        LocalDimens.current.contentPadding
-                    else
-                        0.dp,
-                ),
-                isPrimary = item.isPrimary,
-                onHidden = { vm.onHintClicked(item.firstItem()) }
-            )
-        }
+            withShadow = item.firstItem() == HintType.DashboardUsersArticles,
+            onHidden = { vm.onHintClicked(item.firstItem()) }
+        )
     }
     else -> {
         Text(
