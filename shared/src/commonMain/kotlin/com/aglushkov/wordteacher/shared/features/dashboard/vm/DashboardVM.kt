@@ -303,9 +303,10 @@ open class DashboardVMIMpl(
                     resultList.add(
                         cardSetViewItem(
                             cardSet,
-                            when (index) {
-                                cardSets.size - 1 -> SectionPartType.SectionPartBottom
-                                else -> SectionPartType.SectionPartMiddle
+                            if (index == cardSets.lastIndex) {
+                                SectionPartType.SectionPartBottom
+                            } else {
+                                SectionPartType.SectionPartMiddle
                             },
                             withTopDivider = index != 0 || !needCardSetHint
                         )
@@ -323,12 +324,19 @@ open class DashboardVMIMpl(
                 ?.let { articles ->
                     resultList.add(
                         SettingsViewTitleItem(
-                            StringResourceWrapper.String(Res.string.dashboard_reading_articles)
+                            StringResourceWrapper.String(Res.string.dashboard_reading_articles),
+                            sectionPartType = SectionPartType.SectionPartTop,
+                            withShadow = true,
                         )
                     )
                     val needArticleHint = wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersArticles)
                     if (needArticleHint) {
-                        resultList.add(HintViewItem(HintType.DashboardUsersArticles))
+                        resultList.add(
+                            HintViewItem(
+                                HintType.DashboardUsersArticles,
+                                SectionPartType.SectionPartMiddle
+                            )
+                        )
                     }
                     articles.onEachIndexed { index, article ->
                         resultList.add(
@@ -338,11 +346,12 @@ open class DashboardVMIMpl(
                                 timeSource.stringDate(article.date),
                                 article.isRead,
                                 sectionPartType = if (index == articles.lastIndex) {
-                                    SectionPartType.SectionPartMiddle
-                                } else {
                                     SectionPartType.SectionPartBottom
+                                } else {
+                                    SectionPartType.SectionPartMiddle
                                 },
-                                withTopDivider = index != 0 || !needArticleHint
+                                withTopDivider = index != 0 || !needArticleHint,
+                                withShadow = true,
                             )
                         )
                     }

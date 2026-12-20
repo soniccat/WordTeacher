@@ -11,13 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.ExperimentalUnitApi
-import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.android_app.R
 import com.aglushkov.wordteacher.shared.features.learning_session_result.vm.LearningSessionResultVM
 import com.aglushkov.wordteacher.shared.features.learning_session_result.vm.LearningSessionTermResultViewItem
@@ -27,7 +24,7 @@ import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
 import com.aglushkov.wordteacher.shared.general.LocalDimens
-import com.aglushkov.wordteacher.shared.general.views.HintView
+import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
 import com.aglushkov.wordteacher.shared.general.views.listBottomPadding
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
@@ -35,7 +32,6 @@ import wordteacher.shared.generated.resources.Res
 import wordteacher.shared.generated.resources.done
 import wordteacher.shared.generated.resources.ic_close_24
 import wordteacher.shared.generated.resources.learning_session_result_title
-import java.util.*
 import androidx.compose.ui.platform.LocalLocale
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
