@@ -50,16 +50,16 @@ private class DashboardVMPreview: DashboardVM {
         Resource.Loaded(
             listOf<BaseViewItem<*>>(
                 HintViewItem(HintType.Introduction),
-//                SettingsViewTitleItem(
-//                    StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
-//                    SectionPartType.SectionPartTop,
-//                    isPrimary = true,
-//                ),
-//                HintViewItem(
-//                    HintType.DashboardUsersCardSets,
-//                    sectionPartType = SectionPartType.SectionPartMiddle,
-//                    isPrimary = true,
-//                ),
+                SettingsViewTitleItem(
+                    StringResourceWrapper.String(Res.string.dashboard_ready_to_learn_cardsets_title),
+                    SectionPartType.SectionPartTop,
+                    isPrimary = true,
+                ),
+                HintViewItem(
+                    HintType.DashboardUsersCardSets,
+                    sectionPartType = SectionPartType.SectionPartMiddle,
+                    isPrimary = true,
+                ),
                 CardSetViewItem(
                     1,
                     "Card set1",
@@ -67,7 +67,8 @@ private class DashboardVMPreview: DashboardVM {
                     0.8f,
                     0.5f,
                     listOf("word1", "word2"),
-                    sectionPartType = SectionPartType.SectionPartTop
+                    sectionPartType = SectionPartType.SectionPartMiddle,
+                    withTopDivider = false,
                 ),
                 CardSetViewItem(
                     1,
@@ -80,9 +81,6 @@ private class DashboardVMPreview: DashboardVM {
                 ),
                 SettingsViewTitleItem(
                     StringResourceWrapper.String(Res.string.dashboard_reading_articles),
-                ),
-                SettingsViewTitleItem(
-                    StringResourceWrapper.String(Res.string.dashboard_reading_articles),
                     SectionPartType.SectionPartTop,
                 ),
                 HintViewItem(HintType.DashboardUsersArticles, SectionPartType.SectionPartMiddle),
@@ -92,6 +90,7 @@ private class DashboardVMPreview: DashboardVM {
                     TimeSourceImpl().stringDate(Clock.System.now()),
                     false,
                     SectionPartType.SectionPartMiddle,
+                    withTopDivider = false,
                 ),
                 ArticleViewItem(
                     2,

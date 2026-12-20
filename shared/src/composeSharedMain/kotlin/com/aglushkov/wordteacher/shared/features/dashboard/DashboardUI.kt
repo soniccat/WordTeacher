@@ -147,6 +147,7 @@ fun dashboardItem(
         },
         item,
         isPremium = true,
+        withTopDivider = item.withTopDivider,
         subtitlePrefix = { size: Int ->
             if (size > 0) {
                 "$size words:"
@@ -182,6 +183,7 @@ fun dashboardItem(
         },
         item,
         sectionPartType = item.sectionPartType,
+        withTopDivider = item.withTopDivider,
     )
     is DashboardCategoriesViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding

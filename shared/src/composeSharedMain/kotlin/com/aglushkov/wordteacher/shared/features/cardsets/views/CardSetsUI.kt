@@ -33,7 +33,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -420,6 +422,7 @@ fun CardSetItemView(
     modifier: Modifier = Modifier,
     item: CardSetViewItem,
     isPremium: Boolean = false,
+    withTopDivider: Boolean = false,
     subtitlePrefix: (Int) -> String = { size: Int ->
         if (size > 0) {
             "$size ready words:"
@@ -432,7 +435,7 @@ fun CardSetItemView(
     SectionPart(
         modifier = modifier,
         sectionPartType = item.sectionPartType,
-        withTopDivider = !item.sectionPartType.isNone(),
+        withTopDivider = withTopDivider,
         isPrimary = isPremium
     ) {
         CustomTextListItem(
@@ -462,7 +465,7 @@ fun SectionPart(
     ),
     isPrimary: Boolean = false,
     withShadow: Boolean = isPrimary,
-    strokeWidth: Dp = 1.dp,
+    borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 12.dp,
     withTopDivider: Boolean = false,
     content: @Composable BoxScope.() -> Unit
@@ -483,14 +486,18 @@ fun SectionPart(
             LocalExtendedColors.current.sectionBackground
         },
         borderColor = borderColor,
-        strokeWidth,
+        borderWidth = borderWidth,
         cornerRadius,
         dividerColor = if (withTopDivider) {
             borderColor
         } else {
             null
         },
-        withShadow = withShadow,
+        shadowSize = if (withShadow) {
+            7.dp
+        } else {
+            0.dp
+        },
         content = content,
     )
 }
@@ -507,11 +514,11 @@ private fun SectionPart(
     ),
     background: Color = LocalExtendedColors.current.sectionBackground,
     borderColor: Color = LocalExtendedColors.current.sectionBorder,
-    strokeWidth: Dp = 1.dp,
+    borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 12.dp,
     dividerColor: Color? = null,
     dividerPadding: Dp = LocalDimens.current.halfOfContentPadding,
-    withShadow: Boolean = false,
+    shadowSize: Dp = 7.dp,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = rememberSectionItemShape(sectionPartType, cornerRadius)
@@ -519,85 +526,34 @@ private fun SectionPart(
         modifier.let {
             if (sectionPartType != SectionPartType.SectionPartNone) {
                 it.padding(paddingValues = padding)
-//                    .run {
-//                        if (withShadow) {
-//                            drawWithCache {
-//                                val blurPx = 4.dp.toPx()
-//                                val offsetYPx = 2.dp.toPx()
-//                                val outline = shape.createOutline(size, layoutDirection, this)
-//                                val paint = Paint().apply {
-//                                    applyBlurMaskFilter(
-//                                        blurPx
-//                                    )
-//                                }
-//
-//                                // Clip only the upward shadow bleed on Middle/Bottom items when offsetY < blurPx
-//                                //val clipTop = if (sectionPartType == SectionPartType.SectionPartTop /*|| sectionPartType == SectionPartType.SectionPartMiddle*/) -blurPx * 2 else 0f
-//                                onDrawBehind {
-//                                    drawIntoCanvas { canvas ->
-//                                        canvas.save()
-//                                        canvas.clipRect(
-//                                            left = -blurPx * 2,
-//                                            top = 0.0f,
-//                                            right = size.width + blurPx * 2,
-//                                            bottom = size.height + blurPx * 2
-//                                        )
-//                                        canvas.translate(0f, offsetYPx)
-//                                        canvas.drawOutline(outline, paint)
-//                                        canvas.restore()
-//                                    }
-//                                }
-//                            }
-//                        } else {
-//                            this
-//                        }
-//                    }
                     .let {
                         if (sectionPartType == SectionPartType.SectionPartTop) {
-                            it.topRoundedShadowAndBorder(cornerRadius)
+                            it.topRoundedShadowAndBorder(
+                                cornerRadius,
+                                shadowSize = shadowSize,
+                                borderColor = borderColor,
+                                borderWidth = borderWidth,
+                            )
                         } else if (sectionPartType == SectionPartType.SectionPartBottom) {
-                            it.bottomRoundedShadowAndBorder(cornerRadius)
+                            it.bottomRoundedShadowAndBorder(
+                                cornerRadius,
+                                shadowSize = shadowSize,
+                                borderColor = borderColor,
+                                borderWidth = borderWidth,
+                                dividerColor = dividerColor,
+                                dividerPadding = dividerPadding
+                            )
                         } else {
-                            it.horizontalShadowAndBorder()
+                            it.horizontalShadowAndBorder(
+                                shadowSize = shadowSize,
+                                borderColor = borderColor,
+                                borderWidth = borderWidth,
+                                dividerColor = dividerColor,
+                                dividerPadding = dividerPadding
+                            )
                         }
                     }
                     .background(background, shape)
-//                    .run {
-//                        when(sectionPartType) {
-//                            SectionPartType.SectionPartTop -> topRoundedBorder(
-//                                strokeWidth = strokeWidth,
-//                                color = borderColor,
-//                                topCornerRadius = cornerRadius
-//                            )
-//                            SectionPartType.SectionPartBottom -> bottomRoundedBorder(
-//                                strokeWidth = strokeWidth,
-//                                color = borderColor,
-//                                bottomCornerRadius = cornerRadius,
-//                            )
-//                            SectionPartType.SectionPartMiddle -> borderWithoutHorizontal(
-//                                strokeWidth = strokeWidth,
-//                                color = borderColor,
-//                            )
-//                        }
-//                    }
-                    // divider
-//                    .run {
-//                        dividerColor?.let { color ->
-//                            drawWithContent {
-//                                drawContent()
-//
-//                                if (sectionPartType == SectionPartType.SectionPartBottom || sectionPartType == SectionPartType.SectionPartMiddle) {
-//                                    val strokeWidth = 1.dp.toPx()
-//                                    drawLine(
-//                                        color = color,
-//                                        start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
-//                                        end = Offset(size.width - 2*dividerPadding.toPx(), strokeWidth / 2f),
-//                                        strokeWidth = strokeWidth
-//                                    )
-//                                }
-//                            }
-//                        } ?: this
-//                    }
                     .padding(paddingValues = inSectionPadding)
             } else {
                 it.padding(padding)
@@ -609,46 +565,59 @@ private fun SectionPart(
 
 fun Modifier.topRoundedShadowAndBorder(
     cornerRadius: Dp,
-    shadowSize: Dp = 4.dp,
-    shadowColor: Color = Color.Black.copy(alpha = 0.14f),
+    shadowSize: Dp = 7.dp,
+    shadowOffsetY: Dp = 1.dp,
+    shadowColor: Color = Color(0x1417393B),
     borderWidth: Dp = 1.dp,
     borderColor: Color = Color.LightGray,
     drawBottomBorder: Boolean = false
 ): Modifier = this.drawWithCache {
     val r = cornerRadius.toPx().coerceAtMost(minOf(size.width / 2f, size.height))
     val s = shadowSize.toPx()
+    val offsetY = shadowOffsetY.toPx()
+    val topReach = (s - offsetY).coerceAtLeast(0f)
     val strokePx = borderWidth.toPx()
     val edgeColors = listOf(shadowColor, Color.Transparent)
 
-    // 1. Cache Shadow Brushes (Top, Left, Right edges + Top rounded corners only)
     val shadowData = if (s > 0f) {
-        val stopRatio = r / (r + s)
+        val baseRadius = r + s
+        val stopRatio = if (baseRadius > 0f) r / baseRadius else 0f
         val cornerStops = arrayOf(0f to shadowColor, stopRatio to shadowColor, 1f to Color.Transparent)
         val sideHeight = (size.height - r).coerceAtLeast(0f)
+        val scaleY = if (baseRadius > 0f) (r + topReach) / baseRadius else 1f
 
         object {
-            val topBrush = Brush.verticalGradient(edgeColors, startY = 0f, endY = -s)
-            val topSize = Size((size.width - 2 * r).coerceAtLeast(0f), s)
+            val topBrush = if (topReach > 0f) {
+                Brush.verticalGradient(
+                    colors = edgeColors,
+                    startY = 0f,
+                    endY = -topReach
+                )
+            } else null
+            val topSize = Size((size.width - 2 * r).coerceAtLeast(0f), topReach)
 
             val leftBrush = Brush.horizontalGradient(edgeColors, startX = 0f, endX = -s)
             val rightBrush = Brush.horizontalGradient(edgeColors, startX = size.width, endX = size.width + s)
             val sideSize = Size(s, sideHeight)
 
+            // Base circular radial gradients using `r + s` (matches horizontal edge width `s`)
+            val leftCenter = Offset(r, r)
+            val rightCenter = Offset(size.width - r, r)
             val topLeftBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = Offset(r, r),
-                radius = r + s
+                center = leftCenter,
+                radius = baseRadius
             )
             val topRightBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = Offset(size.width - r, r),
-                radius = r + s
+                center = rightCenter,
+                radius = baseRadius
             )
-            val cornerSize = Size(r + s, r + s)
+            val baseCornerSize = Size(baseRadius, baseRadius)
+            val verticalScale = scaleY
         }
     } else null
 
-    // 2. Cache Border Path & Stroke
     val borderStroke = if (strokePx > 0f) Stroke(width = strokePx) else null
     val borderPath = if (strokePx > 0f) {
         val half = strokePx / 2f
@@ -668,7 +637,6 @@ fun Modifier.topRoundedShadowAndBorder(
                     )
                 )
             } else {
-                // Inverted U-shaped path: Bottom-Left -> Top-Left arc -> Top -> Top-Right arc -> Bottom-Right
                 moveTo(half, size.height)
                 lineTo(half, r)
                 if (innerR > 0f) {
@@ -698,19 +666,28 @@ fun Modifier.topRoundedShadowAndBorder(
     } else null
 
     onDrawWithContent {
-        // Step A: Draw outer shadow behind background (top, left, right only)
         shadowData?.apply {
-            drawRect(topBrush, Offset(r, -s), topSize)
+            if (topBrush != null) {
+                drawRect(topBrush, Offset(r, -topReach), topSize)
+            }
             drawRect(leftBrush, Offset(-s, r), sideSize)
             drawRect(rightBrush, Offset(size.width, r), sideSize)
-            drawRect(topLeftBrush, Offset(-s, -s), cornerSize)
-            drawRect(topRightBrush, Offset(size.width - r, -s), cornerSize)
+
+            // Scale vertically around each top corner arc's center so X stays `s` and Y becomes `s - offsetY`
+            withTransform({
+                scale(scaleX = 1f, scaleY = verticalScale, pivot = leftCenter)
+            }) {
+                drawRect(topLeftBrush, Offset(-s, -s), baseCornerSize)
+            }
+            withTransform({
+                scale(scaleX = 1f, scaleY = verticalScale, pivot = rightCenter)
+            }) {
+                drawRect(topRightBrush, Offset(size.width - r, -s), baseCornerSize)
+            }
         }
 
-        // Step B: Draw background and composable content
         drawContent()
 
-        // Step C: Draw border on top
         if (borderPath != null && borderStroke != null) {
             drawPath(path = borderPath, color = borderColor, style = borderStroke)
         }
@@ -718,10 +695,12 @@ fun Modifier.topRoundedShadowAndBorder(
 }
 
 fun Modifier.horizontalShadowAndBorder(
-    shadowSize: Dp = 4.dp,
-    shadowColor: Color = Color.Black.copy(alpha = 0.14f),
+    shadowSize: Dp = 7.dp,
+    shadowColor: Color = Color(0x1417393B),
     borderWidth: Dp = 1.dp,
-    borderColor: Color = Color.LightGray
+    borderColor: Color = Color.LightGray,
+    dividerColor: Color? = null,
+    dividerPadding: Dp = 0.dp,
 ): Modifier = this.drawWithCache {
     val s = shadowSize.toPx()
     val strokePx = borderWidth.toPx()
@@ -762,51 +741,74 @@ fun Modifier.horizontalShadowAndBorder(
                 strokeWidth = strokePx
             )
         }
+
+        dividerColor?.let {
+            val strokeWidth = 1.dp.toPx()
+            drawLine(
+                color = it,
+                start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
+                end = Offset(size.width - 2 * dividerPadding.toPx(), strokeWidth / 2f),
+                strokeWidth = strokeWidth
+            )
+        }
     }
 }
 
 fun Modifier.bottomRoundedShadowAndBorder(
     cornerRadius: Dp,
-    shadowSize: Dp = 4.dp,
-    shadowColor: Color = Color.Black.copy(alpha = 0.14f),
+    shadowSize: Dp = 7.dp,
+    shadowOffsetY: Dp = 1.dp,
+    shadowColor: Color = Color(0x1417393B),
     borderWidth: Dp = 1.dp,
     borderColor: Color = Color.LightGray,
-    drawTopBorder: Boolean = false
+    drawTopBorder: Boolean = false,
+    dividerColor: Color? = null,
+    dividerPadding: Dp = 0.dp,
 ): Modifier = this.drawWithCache {
     val r = cornerRadius.toPx().coerceAtMost(minOf(size.width / 2f, size.height))
     val s = shadowSize.toPx()
+    val offsetY = shadowOffsetY.toPx()
+    val bottomReach = (s + offsetY).coerceAtLeast(0f)
     val strokePx = borderWidth.toPx()
     val edgeColors = listOf(shadowColor, Color.Transparent)
 
-    // 1. Cache Shadow Brushes (Left, Right, Bottom edges + Bottom rounded corners)
     val shadowData = if (s > 0f) {
-        val stopRatio = r / (r + s)
+        val baseRadius = r + s
+        val stopRatio = if (baseRadius > 0f) r / baseRadius else 0f
         val cornerStops = arrayOf(0f to shadowColor, stopRatio to shadowColor, 1f to Color.Transparent)
         val sideHeight = (size.height - r).coerceAtLeast(0f)
+        val scaleY = if (baseRadius > 0f) (r + bottomReach) / baseRadius else 1f
 
         object {
-            val bottomBrush = Brush.verticalGradient(edgeColors, startY = size.height, endY = size.height + s)
-            val bottomSize = Size((size.width - 2 * r).coerceAtLeast(0f), s)
+            val bottomBrush = Brush.verticalGradient(
+                colors = edgeColors,
+                startY = size.height,
+                endY = size.height + bottomReach
+            )
+            val bottomSize = Size((size.width - 2 * r).coerceAtLeast(0f), bottomReach)
 
             val leftBrush = Brush.horizontalGradient(edgeColors, startX = 0f, endX = -s)
             val rightBrush = Brush.horizontalGradient(edgeColors, startX = size.width, endX = size.width + s)
             val sideSize = Size(s, sideHeight)
 
+            // Base circular radial gradients using `r + s` (matches horizontal edge width `s`)
+            val leftCenter = Offset(r, size.height - r)
+            val rightCenter = Offset(size.width - r, size.height - r)
             val bottomLeftBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = Offset(r, size.height - r),
-                radius = r + s
+                center = leftCenter,
+                radius = baseRadius
             )
             val bottomRightBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = Offset(size.width - r, size.height - r),
-                radius = r + s
+                center = rightCenter,
+                radius = baseRadius
             )
-            val cornerSize = Size(r + s, r + s)
+            val baseCornerSize = Size(baseRadius, baseRadius)
+            val verticalScale = scaleY
         }
     } else null
 
-    // 2. Cache Border Path & Stroke
     val borderStroke = if (strokePx > 0f) Stroke(width = strokePx) else null
     val borderPath = if (strokePx > 0f) {
         val half = strokePx / 2f
@@ -826,7 +828,6 @@ fun Modifier.bottomRoundedShadowAndBorder(
                     )
                 )
             } else {
-                // U-shaped path: Left -> Bottom-Left arc -> Bottom -> Bottom-Right arc -> Right
                 moveTo(half, 0f)
                 lineTo(half, size.height - r)
                 if (innerR > 0f) {
@@ -856,21 +857,40 @@ fun Modifier.bottomRoundedShadowAndBorder(
     } else null
 
     onDrawWithContent {
-        // Step A: Draw outer shadow behind background
         shadowData?.apply {
-            drawRect(bottomBrush, Offset(r, size.height), bottomSize)
+            if (bottomReach > 0f) {
+                drawRect(bottomBrush, Offset(r, size.height), bottomSize)
+            }
             drawRect(leftBrush, Offset(-s, 0f), sideSize)
             drawRect(rightBrush, Offset(size.width, 0f), sideSize)
-            drawRect(bottomLeftBrush, Offset(-s, size.height - r), cornerSize)
-            drawRect(bottomRightBrush, Offset(size.width - r, size.height - r), cornerSize)
+
+            // Stretch vertically around each corner arc's center so X stays `s` and Y becomes `s + offsetY`
+            withTransform({
+                scale(scaleX = 1f, scaleY = verticalScale, pivot = leftCenter)
+            }) {
+                drawRect(bottomLeftBrush, Offset(-s, size.height - r), baseCornerSize)
+            }
+            withTransform({
+                scale(scaleX = 1f, scaleY = verticalScale, pivot = rightCenter)
+            }) {
+                drawRect(bottomRightBrush, Offset(size.width - r, size.height - r), baseCornerSize)
+            }
         }
 
-        // Step B: Draw background and composable content
         drawContent()
 
-        // Step C: Draw border on top
         if (borderPath != null && borderStroke != null) {
             drawPath(path = borderPath, color = borderColor, style = borderStroke)
+        }
+
+        dividerColor?.let {
+            val strokeWidth = 1.dp.toPx()
+            drawLine(
+                color = it,
+                start = Offset(dividerPadding.toPx(), strokeWidth / 2f),
+                end = Offset(size.width - 2 * dividerPadding.toPx(), strokeWidth / 2f),
+                strokeWidth = strokeWidth
+            )
         }
     }
 }

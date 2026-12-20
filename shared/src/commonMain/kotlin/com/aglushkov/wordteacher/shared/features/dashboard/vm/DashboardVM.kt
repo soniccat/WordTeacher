@@ -295,7 +295,8 @@ open class DashboardVMIMpl(
                         isPrimary = true,
                     )
                 )
-                if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)) {
+                val needCardSetHint = wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)
+                if (needCardSetHint) {
                     resultList.add(HintViewItem(HintType.DashboardUsersCardSets, SectionPartType.SectionPartMiddle, true))
                 }
                 cardSets.onEachIndexed { index, cardSet ->
@@ -303,10 +304,10 @@ open class DashboardVMIMpl(
                         cardSetViewItem(
                             cardSet,
                             when (index) {
-                                0 -> SectionPartType.SectionPartTop
                                 cardSets.size - 1 -> SectionPartType.SectionPartBottom
                                 else -> SectionPartType.SectionPartMiddle
-                            }
+                            },
+                            withTopDivider = index != 0 || !needCardSetHint
                         )
                     )
                 }
@@ -325,7 +326,8 @@ open class DashboardVMIMpl(
                             StringResourceWrapper.String(Res.string.dashboard_reading_articles)
                         )
                     )
-                    if (wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersArticles)) {
+                    val needArticleHint = wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersArticles)
+                    if (needArticleHint) {
                         resultList.add(HintViewItem(HintType.DashboardUsersArticles))
                     }
                     articles.onEachIndexed { index, article ->
@@ -339,7 +341,8 @@ open class DashboardVMIMpl(
                                     SectionPartType.SectionPartMiddle
                                 } else {
                                     SectionPartType.SectionPartBottom
-                                }
+                                },
+                                withTopDivider = index != 0 || !needArticleHint
                             )
                         )
                     }
@@ -481,7 +484,11 @@ open class DashboardVMIMpl(
         return Resource.Loaded(resultList)
     }
 
-    private fun cardSetViewItem(shortCardSet: ShortCardSet, sectionPartType: SectionPartType): CardSetViewItem {
+    private fun cardSetViewItem(
+        shortCardSet: ShortCardSet,
+        sectionPartType: SectionPartType,
+        withTopDivider: Boolean,
+    ): CardSetViewItem {
         return CardSetViewItem(
             shortCardSet.id,
             shortCardSet.name,
@@ -490,6 +497,7 @@ open class DashboardVMIMpl(
             shortCardSet.totalProgress,
             shortCardSet.terms,
             sectionPartType = sectionPartType,
+            withTopDivider = withTopDivider,
         )
     }
 
