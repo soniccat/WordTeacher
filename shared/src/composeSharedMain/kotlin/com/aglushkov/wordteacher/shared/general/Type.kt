@@ -46,6 +46,8 @@ fun DMSansBoldFontFamily(): FontFamily {
 }
 
 data class AppTypography(
+    var topbarTitle: TextStyle = TextStyle.Default,
+
     var listItemTitle: TextStyle = materialTypography.subtitle1,
     var listItemSubtitle: TextStyle = TextStyle.Default,
 
@@ -88,9 +90,15 @@ data class AppTypography(
         val DMSansFontFamily = DMSansFontFamily()
         val ManropeBoldFontFamily = ManropeBoldFontFamily()
 
+        topbarTitle = TextStyle(
+            fontFamily = ManropeBoldFontFamily,
+            fontSize = 24.sp,
+            color = extendedColors.blockTitle,
+        )
+
         listItemTitle = TextStyle(
             fontFamily = DMSansBoldFontFamily,
-            fontSize = 21.sp,
+            fontSize = 17.sp,
             color = extendedColors.listTitle,
         )
         listItemSubtitle = TextStyle(
@@ -101,7 +109,7 @@ data class AppTypography(
 
         settingsTitle =  TextStyle(
             fontFamily = ManropeBoldFontFamily,
-            fontSize = 30.sp,
+            fontSize = 22.sp,
             color = extendedColors.blockTitle,
         )
 

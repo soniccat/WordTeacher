@@ -11,10 +11,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AppBarDefaults.TopAppBarElevation
 import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
@@ -30,6 +35,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -44,6 +50,7 @@ import com.aglushkov.wordteacher.android_app.features.learning_session_result.vi
 import com.aglushkov.wordteacher.android_app.features.learning_session_result.views.LearningSessionResultUIDialog
 import com.aglushkov.wordteacher.android_app.helper.EmailOpenerImpl
 import com.aglushkov.wordteacher.android_app.helper.FileOpenControllerImpl
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.features.MainDecomposeComponent
 import com.aglushkov.wordteacher.shared.features.TabDecomposeComponent
 import com.aglushkov.wordteacher.shared.features.add_article.views.AddArticleUIDialog
@@ -75,6 +82,7 @@ import com.aglushkov.wordteacher.shared.general.BindSnackbarEventHolder
 import com.aglushkov.wordteacher.shared.general.SimpleRouter
 import com.aglushkov.wordteacher.shared.general.SnackbarUI
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
+import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.slideFromRight
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsVerticalPadding
 import wordteacher.shared.generated.resources.Res
@@ -304,7 +312,10 @@ class MainActivity : AppCompatActivity(), Router {
     private fun TabsUI(component: TabDecomposeComponent) {
         Scaffold(
             bottomBar = {
-                BottomNavigationBarUI(component)
+                Column {
+                    BarDivider()
+                    BottomNavigationBarUI(component)
+                }
             }
         ) { innerPadding ->
             Children(
@@ -512,13 +523,9 @@ class MainActivity : AppCompatActivity(), Router {
             bottomBarTabs.forEachIndexed { index, tab ->
                 val isSelected = tab.decomposeChildConfigClass == activeChild.configuration::class.java
                 val color = if (isSelected) {
-                    if (MaterialTheme.colors.isLight) {
-                        LocalContentColor.current
-                    } else {
-                        MaterialTheme.colors.secondary
-                    }
+                    LocalExtendedColors.current.bottomBarSelectedText
                 } else {
-                    LocalContentColor.current.copy(alpha = 0.8f)
+                    LocalExtendedColors.current.bottomBarText
                 }
                 BottomNavigationItem(
                     selected = isSelected,
@@ -545,6 +552,17 @@ class MainActivity : AppCompatActivity(), Router {
                         )
                     },
                     modifier = Modifier
+                        .run {
+                            if (isSelected) {
+                                padding(5.dp)
+                                .background(
+                                    LocalExtendedColors.current.bottomBarSelectedBg,
+                                    shape = RoundedCornerShape(size = 8.dp),
+                                )
+                            } else {
+                                this
+                            }
+                        }
                         .testTag("tab_$index")
                 )
             }

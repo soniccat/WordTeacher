@@ -21,9 +21,10 @@ val DarkColorPalette = darkColors(
 )
 
 val LightColorPalette = lightColors(
-    primary = primaryLight,
+    primary = primary17Light,
     primaryVariant = primaryVariantLight,
     secondary = secondaryLight,
+    onPrimary = primary25Light,
     onSecondary = Color.White,
     background = Color(0xFFFAFBFA),
 
@@ -38,6 +39,11 @@ val LightColorPalette = lightColors(
 )
 
 data class ExtendedColors(
+    val barDivider: Color,
+    val bottomBarText: Color,
+    val bottomBarSelectedText: Color,
+    val bottomBarSelectedBg: Color,
+
     val blockTitle: Color,
     val listTitle: Color,
     val listSubtitle: Color,
@@ -59,8 +65,13 @@ data class ExtendedColors(
 )
 
 val LightExtendedColors = ExtendedColors(
-    blockTitle = primary22Light,
-    listTitle = primary22Light,
+    barDivider = primary18Light,
+    bottomBarText = primary26Light,
+    bottomBarSelectedText = Color.White,
+    bottomBarSelectedBg = primary22Light,
+
+    blockTitle = primary23Light,
+    listTitle = primary23Light,
     listSubtitle = primary15Light,
     listDivider = primary11Light,
 
@@ -80,8 +91,13 @@ val LightExtendedColors = ExtendedColors(
 )
 
 val DarkExtendedColors = ExtendedColors(
-    blockTitle = primary22Light,
-    listTitle = primary22Light,
+    barDivider = primary18Light,
+    bottomBarText = primary26Light,
+    bottomBarSelectedText = Color.White,
+    bottomBarSelectedBg = primary22Light,
+
+    blockTitle = primary23Light,
+    listTitle = primary23Light,
     listSubtitle = primary15Light,
     listDivider = primary11Light,
 
