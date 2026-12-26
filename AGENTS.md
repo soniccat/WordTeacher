@@ -60,3 +60,6 @@ If more details are required, read corresponding doc:
 | backend mongo structure   | per microserivce in ./docs/backend     |
 | skills                    | [skills](./docs/skills.md)             |
 
+# git
+
+Stage new files or modified files automatically
