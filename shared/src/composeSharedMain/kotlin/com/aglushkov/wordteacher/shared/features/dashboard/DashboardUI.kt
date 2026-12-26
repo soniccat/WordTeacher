@@ -112,6 +112,9 @@ fun DashboardUI(
             BarDivider()
 
             if (items?.isNotEmpty() == true) {
+                val headlineTagsState = rememberLazyListState()
+                val cardSetTagsState = rememberLazyListState()
+
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().windowInsetsHorizontalPadding(),
                     contentPadding = PaddingValues(
@@ -127,6 +130,8 @@ fun DashboardUI(
                             Modifier.animateItem(),
                             item,
                             vm,
+                            headlineTagsState,
+                            cardSetTagsState
                         )
                     }
                 }
@@ -146,6 +151,8 @@ fun dashboardItem(
     modifier: Modifier,
     item: BaseViewItem<*>,
     vm: DashboardVM,
+    headlineTagsState: LazyListState,
+    cardSetTagsState: LazyListState,
 ) = when(item) {
     is CardSetViewItem -> CardSetItemView(
         item,
@@ -179,6 +186,7 @@ fun dashboardItem(
     is DashboardCategoriesViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
         LazyRow(
+            state = headlineTagsState,
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
@@ -273,6 +281,7 @@ fun dashboardItem(
     is DashboardCardSetTagsViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
         LazyRow(
+            state = cardSetTagsState,
             contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
