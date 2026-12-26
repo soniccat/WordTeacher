@@ -88,7 +88,7 @@ Precomputed SymSpell delete-variants of the wordlist words, keyed by hash — th
 
 **Table `misspelling`**: `hash` INTEGER PK, `candidates` TEXT (list). Filled in the background on first launch (resumable, via WorkManager on Android); `upsert` merges candidate lists.
 
-## WordFrequencyDB
+## WordcFrequencyDB
 
 How common each English word is (a Wikipedia-based frequency list), used to show frequency level bars and to learn the most useful words first. The database is bundled with the app and can be replaced by a user-uploaded file from Settings.
 
