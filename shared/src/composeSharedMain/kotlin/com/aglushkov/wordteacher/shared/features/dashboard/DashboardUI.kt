@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
@@ -104,8 +107,6 @@ fun DashboardUI(
             BarDivider()
 
             if (items?.isNotEmpty() == true) {
-                val cardSetTagsScrollState = rememberScrollState()
-
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().windowInsetsHorizontalPadding(),
                     contentPadding = PaddingValues(
@@ -121,7 +122,6 @@ fun DashboardUI(
                             Modifier.animateItem(),
                             item,
                             vm,
-                            cardSetTagsScrollState
                         )
                     }
                 }
@@ -141,7 +141,6 @@ fun dashboardItem(
     modifier: Modifier,
     item: BaseViewItem<*>,
     vm: DashboardVM,
-    cardSetTagsScrollState: ScrollState,
 ) = when(item) {
     is CardSetViewItem -> CardSetItemView(
         item,
@@ -174,22 +173,17 @@ fun dashboardItem(
     )
     is DashboardCategoriesViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
-        Row(
-            modifier = Modifier
-                .padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                )
-                .horizontalScroll(rememberScrollState()),
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            item.items.onEachIndexed { categoryIndex, categoryName ->
-                val isSelected = item.selectedIndex == categoryIndex
+            items(item.items.withIndex().toList(), key = { it.index }) {
+                val isSelected = item.selectedIndex == it.index
                 FilterChip(
-                    onClick = { vm.onHeadlineCategoryChanged(categoryIndex) },
+                    onClick = { vm.onHeadlineCategoryChanged(it.index) },
                     selected = isSelected,
                 ) {
-                    Text(categoryName)
+                    Text(it.value)
                 }
             }
         }
@@ -231,29 +225,6 @@ fun dashboardItem(
         ) {
             vm.onExpandClicked(item)
         }
-//            modifier = Modifier.padding(
-//                horizontal = LocalDimens.current.contentPadding
-//            )
-        //.heightIn(min = 28.dp),
-//            contentPadding = PaddingValues(
-//                start = 8.dp,
-//                top = 4.dp,
-//                end = 8.dp,
-//                bottom = 4.dp
-//            ),
-//            colors = ButtonDefaults.buttonColors(
-//                backgroundColor = MaterialTheme.colors.primarySurface
-//            )
-        /*) {
-            Text(
-                if (item.isExpanded) {
-                    stringResource(Res.string.default_collapse)
-                } else {
-                    stringResource(Res.string.default_expand)
-                },
-                color = contentColorFor(MaterialTheme.colors.primarySurface)
-            )
-        }*/
      }
 
     is DashboardOpenCardSetsItem -> {
@@ -297,22 +268,17 @@ fun dashboardItem(
 
     is DashboardCardSetTagsViewItem -> {
         val horizontalPadding = LocalDimens.current.contentPadding
-        Row(
-            modifier = Modifier
-                .horizontalScroll(cardSetTagsScrollState)
-                .padding(
-                    start = horizontalPadding,
-                    end = horizontalPadding,
-                ),
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = horizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            item.items.onEachIndexed { categoryIndex, tag ->
-                val isSelected = item.selectedIndex == categoryIndex
+            items(item.items.withIndex().toList(), key = { it.index }) {
+                val isSelected = item.selectedIndex == it.index
                 FilterChip(
-                    onClick = { vm.onCardSetTagChanged(categoryIndex) },
+                    onClick = { vm.onCardSetTagChanged(it.index) },
                     selected = isSelected,
                 ) {
-                    Text(tag)
+                    Text(it.value)
                 }
             }
         }
