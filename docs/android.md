@@ -74,6 +74,9 @@ Main colors: [Theme.kt](../shared/src/composeSharedMain/kotlin/com/aglushkov/wor
 Redesigned version of shared UI components: [redesign](../shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/general/views/redesign)
 Old shared UI components: [views](../shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/general/views)
 
+Don't use color constant from Main colors in composables. Don't create new TextStyle in composables.
+Take colors from LocalExtendedColors.current. Take TextStyle from LocalAppTypography.current. If there're no available, add new in ExtendedColors / AppTypography.
+
 ## Where to go next
 
 * [features.md](features.md) — every app screen and the learning flow with spaced repetition.

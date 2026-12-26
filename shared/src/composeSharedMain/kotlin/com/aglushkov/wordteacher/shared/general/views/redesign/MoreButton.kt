@@ -30,7 +30,10 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
+import com.aglushkov.wordteacher.shared.compose.LightExtendedColors
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.DMSansBoldFontFamily
+import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.primary21Light
 import com.aglushkov.wordteacher.shared.general.shapes
 import org.jetbrains.compose.resources.painterResource
@@ -49,17 +52,12 @@ fun MoreButton(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(7.dp),
-        colors = ButtonDefaults.buttonColors(backgroundColor = primary21Light),
+        colors = ButtonDefaults.buttonColors(backgroundColor = LocalExtendedColors.current.buttonBg),
     ) {
         Text(
             text = text,
-            style = TextStyle(
-                color = Color.White,
-                fontFamily = DMSansBoldFontFamily(),
-                fontWeight = FontWeight.Bold,
-                fontSize = 15.sp,
-                lineHeight = 18.sp,
-            ),
+            color = LocalExtendedColors.current.buttonText,
+            style = LocalAppTypography.current.buttonTitle,
         )
         Icon(
             painter = painterResource(Res.drawable.arrow_forward_16),

@@ -79,6 +79,7 @@ import com.aglushkov.wordteacher.shared.features.learning.vm.SessionCardResult
 import com.aglushkov.wordteacher.shared.features.learning_session_result.vm.LearningSessionResultRouter
 import com.aglushkov.wordteacher.shared.features.settings.views.SettingsUI
 import com.aglushkov.wordteacher.shared.general.BindSnackbarEventHolder
+import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.SimpleRouter
 import com.aglushkov.wordteacher.shared.general.SnackbarUI
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
@@ -548,14 +549,14 @@ class MainActivity : AppCompatActivity(), Router {
                     label = {
                         Text(
                             stringResource(tab.name),
-                            color = color
+                            color = color,
+                            style = LocalAppTypography.current.bottomBarTitle,
                         )
                     },
-                    modifier = Modifier
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp)
                         .run {
                             if (isSelected) {
-                                padding(5.dp)
-                                .background(
+                                background(
                                     LocalExtendedColors.current.bottomBarSelectedBg,
                                     shape = RoundedCornerShape(size = 8.dp),
                                 )

@@ -51,6 +51,9 @@ data class AppTypography(
     var listItemTitle: TextStyle = materialTypography.subtitle1,
     var listItemSubtitle: TextStyle = TextStyle.Default,
 
+    var buttonTitle: TextStyle = TextStyle.Default,
+    var bottomBarTitle: TextStyle = TextStyle.Default,
+
     var wordDefinitionTitle: TextStyle = TextStyle.Default,
     var wordDefinitionTranscripton: TextStyle = materialTypography.body2,
     var wordDefinitionProvidedBy: TextStyle = materialTypography.subtitle1,
@@ -107,8 +110,19 @@ data class AppTypography(
             color = extendedColors.listSubtitle,
         )
 
-        settingsTitle =  TextStyle(
-            fontFamily = ManropeBoldFontFamily,
+        buttonTitle = TextStyle(
+            fontFamily = DMSansBoldFontFamily,
+            fontSize = 15.sp,
+            color = extendedColors.buttonText,
+        )
+        bottomBarTitle = TextStyle(
+            fontFamily = DMSansBoldFontFamily,
+            fontSize = 13.sp,
+            color = extendedColors.bottomBarText,
+        )
+
+        settingsTitle = TextStyle(
+            fontFamily = DMSansBoldFontFamily,
             fontSize = 22.sp,
             color = extendedColors.blockTitle,
         )

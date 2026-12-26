@@ -54,6 +54,14 @@ data class ExtendedColors(
     val sectionBackground: Color,
     val sectionBorder: Color,
 
+    val chipSelectedBg: Color,
+    val chipBg: Color,
+    val chipTextSelected: Color,
+    val chipText: Color,
+
+    val buttonBg: Color,
+    val buttonText: Color,
+
     val hintBackgroundPrimary: Color,
     val hintBorderPrimary: Color,
     val hintBackground: Color,
@@ -80,6 +88,14 @@ val LightExtendedColors = ExtendedColors(
     sectionBackground = Color.White,
     sectionBorder = primary9Light,
 
+    chipSelectedBg = primary12Light,
+    chipBg = primary4Light,
+    chipTextSelected = primary24Light,
+    chipText = primary15Light,
+
+    buttonBg = primary21Light,
+    buttonText = Color.White,
+
     hintBackgroundPrimary = primary6Light,
     hintBorderPrimary = primary10Light,
     hintBackground = primary2Light,
@@ -105,6 +121,14 @@ val DarkExtendedColors = ExtendedColors(
     sectionBorderPrimary = primary10Light,
     sectionBackground = Color.White,
     sectionBorder = primary9Light,
+
+    chipSelectedBg = primary12Light,
+    chipBg = primary4Light,
+    chipTextSelected = primary24Light,
+    chipText = primary15Light,
+
+    buttonBg = primary21Light,
+    buttonText = Color.White,
 
     hintBackgroundPrimary = primary6Light,
     hintBorderPrimary = primary10Light,
