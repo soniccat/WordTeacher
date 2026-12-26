@@ -68,6 +68,7 @@ import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
 import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
+import com.aglushkov.wordteacher.shared.general.views.redesign.MoreButton
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.Res
@@ -218,23 +219,32 @@ fun dashboardItem(
         )
     }
     is DashboardExpandViewItem -> {
-        Button(
-            onClick = {
-                vm.onExpandClicked(item)
-            },
+        MoreButton(
             modifier = Modifier.padding(
                 horizontal = LocalDimens.current.contentPadding
-            ).heightIn(min = 28.dp),
-            contentPadding = PaddingValues(
-                start = 8.dp,
-                top = 4.dp,
-                end = 8.dp,
-                bottom = 4.dp
             ),
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = MaterialTheme.colors.primarySurface
-            )
+            text = if (item.isExpanded) {
+                stringResource(Res.string.default_collapse)
+            } else {
+                stringResource(Res.string.default_expand)
+            },
         ) {
+            vm.onExpandClicked(item)
+        }
+//            modifier = Modifier.padding(
+//                horizontal = LocalDimens.current.contentPadding
+//            )
+        //.heightIn(min = 28.dp),
+//            contentPadding = PaddingValues(
+//                start = 8.dp,
+//                top = 4.dp,
+//                end = 8.dp,
+//                bottom = 4.dp
+//            ),
+//            colors = ButtonDefaults.buttonColors(
+//                backgroundColor = MaterialTheme.colors.primarySurface
+//            )
+        /*) {
             Text(
                 if (item.isExpanded) {
                     stringResource(Res.string.default_collapse)
@@ -243,8 +253,8 @@ fun dashboardItem(
                 },
                 color = contentColorFor(MaterialTheme.colors.primarySurface)
             )
-        }
-    }
+        }*/
+     }
 
     is DashboardOpenCardSetsItem -> {
         Button(

@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Button
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
+import androidx.compose.material.LocalContentColor
+import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.shared.general.DMSansBoldFontFamily
 import com.aglushkov.wordteacher.shared.general.primary21Light
+import com.aglushkov.wordteacher.shared.general.shapes
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.Res
@@ -36,29 +41,15 @@ import wordteacher.shared.generated.resources.show_more
 
 @Composable
 fun MoreButton(
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     text: String = stringResource(Res.string.show_more),
+    onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(7.dp)
-
-    Row(
-        modifier = modifier
-            .dropShadow(
-                shape = shape,
-                shadow = Shadow(
-                    radius = 4.dp,
-                    color = Color(0x2617393B),
-                    offset = DpOffset(0.dp, 2.dp),
-                ),
-            )
-            .clip(shape)
-            .background(primary21Light)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 44.dp)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(7.dp),
+        colors = ButtonDefaults.buttonColors(backgroundColor = primary21Light),
     ) {
         Text(
             text = text,
@@ -73,8 +64,8 @@ fun MoreButton(
         Icon(
             painter = painterResource(Res.drawable.arrow_forward_16),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = Color.White,
+            modifier = Modifier.padding(start = 8.dp).size(16.dp),
+            tint = MaterialTheme.colors.background,
         )
     }
 }
