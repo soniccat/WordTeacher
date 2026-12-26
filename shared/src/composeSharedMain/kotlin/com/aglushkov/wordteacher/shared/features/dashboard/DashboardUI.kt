@@ -343,7 +343,8 @@ fun dashboardItem(
             topInnerPadding = LocalDimens.current.halfOfContentPadding,
             sectionPartType = item.sectionPartType,
             isPrimary = item.isPrimary,
-            withShadow = item.firstItem() == HintType.DashboardUsersArticles,
+            withShadow = item.firstItem() == HintType.DashboardUsersCardSets ||
+                    item.firstItem() == HintType.DashboardUsersArticles,
             onHidden = { vm.onHintClicked(item.firstItem()) }
         )
     }
