@@ -184,6 +184,7 @@
     <string name="error_default_loading_error">Something went wrong :(</string>
     <string name="default_expand">More</string>
     <string name="default_collapse">Less</string>
+    <string name="show_more">Show more</string>
 
     <string name="sidesheet_navigation_menu">Navigation menu</string>
     <string name="sidesheet_side_sheet">Close navigation menu</string>
