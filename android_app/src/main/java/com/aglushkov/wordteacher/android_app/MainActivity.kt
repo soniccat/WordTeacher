@@ -97,10 +97,10 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.dashboard_title
-import wordteacher.shared.generated.resources.ic_field_search_24
-import wordteacher.shared.generated.resources.ic_learning
 import wordteacher.shared.generated.resources.ic_tab_article_24
+import wordteacher.shared.generated.resources.ic_tab_sets_24
 import wordteacher.shared.generated.resources.ic_tab_settings_24
+import wordteacher.shared.generated.resources.ic_tab_words_24
 import wordteacher.shared.generated.resources.tab_articles
 import wordteacher.shared.generated.resources.tab_dashboard_24
 import wordteacher.shared.generated.resources.tab_definitions
@@ -590,8 +590,8 @@ class MainActivity : AppCompatActivity(), Router {
 
 sealed class ScreenTab(val name: StringResource, val iconRes: DrawableResource, val decomposeChildConfigClass: Class<*>) {
     data object Dashboard : ScreenTab(Res.string.dashboard_title, Res.drawable.tab_dashboard_24, TabDecomposeComponent.ChildConfiguration.DashboardConfiguration::class.java)
-    data object Definitions : ScreenTab(Res.string.tab_definitions, Res.drawable.ic_field_search_24, TabDecomposeComponent.ChildConfiguration.DefinitionConfiguration::class.java)
-    data object CardSets : ScreenTab(Res.string.tab_learning, Res.drawable.ic_learning, TabDecomposeComponent.ChildConfiguration.CardSetsConfiguration::class.java)
+    data object Definitions : ScreenTab(Res.string.tab_definitions, Res.drawable.ic_tab_words_24, TabDecomposeComponent.ChildConfiguration.DefinitionConfiguration::class.java)
+    data object CardSets : ScreenTab(Res.string.tab_learning, Res.drawable.ic_tab_sets_24, TabDecomposeComponent.ChildConfiguration.CardSetsConfiguration::class.java)
     data object Articles : ScreenTab(Res.string.tab_articles, Res.drawable.ic_tab_article_24, TabDecomposeComponent.ChildConfiguration.ArticlesConfiguration::class.java)
     data object Settings : ScreenTab(Res.string.tab_settings, Res.drawable.ic_tab_settings_24, TabDecomposeComponent.ChildConfiguration.SettingsConfiguration::class.java)
 }
