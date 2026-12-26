@@ -170,7 +170,6 @@ fun Modifier.topRoundedShadowAndBorder(
     val r = cornerRadius.toPx().coerceAtMost(minOf(size.width / 2f, size.height))
     val s = shadowSize.toPx()
     val offsetY = shadowOffsetY.toPx()
-    val topReach = (s - offsetY).coerceAtLeast(0f)
     val strokePx = borderWidth.toPx()
     val edgeColors = listOf(shadowColor, Color.Transparent)
 
@@ -178,38 +177,39 @@ fun Modifier.topRoundedShadowAndBorder(
         val baseRadius = r + s
         val stopRatio = if (baseRadius > 0f) r / baseRadius else 0f
         val cornerStops = arrayOf(0f to shadowColor, stopRatio to shadowColor, 1f to Color.Transparent)
-        val sideHeight = (size.height - r).coerceAtLeast(0f)
-        val scaleY = if (baseRadius > 0f) (r + topReach) / baseRadius else 1f
+        val topReachValue = (s - offsetY).coerceAtLeast(0f)
+        val sideTop = (r + offsetY).coerceAtMost(size.height)
+        val sideHeight = (size.height - sideTop).coerceAtLeast(0f)
 
         object {
-            val topBrush = if (topReach > 0f) {
+            val topReach = topReachValue
+            val topBrush = if (topReachValue > 0f) {
                 Brush.verticalGradient(
                     colors = edgeColors,
                     startY = 0f,
-                    endY = -topReach
+                    endY = -topReachValue
                 )
             } else null
-            val topSize = Size((size.width - 2 * r).coerceAtLeast(0f), topReach)
+            val topSize = Size((size.width - 2 * r).coerceAtLeast(0f), topReachValue)
 
             val leftBrush = Brush.horizontalGradient(edgeColors, startX = 0f, endX = -s)
             val rightBrush = Brush.horizontalGradient(edgeColors, startX = size.width, endX = size.width + s)
+            val sideStartY = sideTop
             val sideSize = Size(s, sideHeight)
 
-            // Base circular radial gradients using `r + s` (matches horizontal edge width `s`)
-            val leftCenter = Offset(r, r)
-            val rightCenter = Offset(size.width - r, r)
             val topLeftBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = leftCenter,
+                center = Offset(r, r + offsetY),
                 radius = baseRadius
             )
             val topRightBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = rightCenter,
+                center = Offset(size.width - r, r + offsetY),
                 radius = baseRadius
             )
-            val baseCornerSize = Size(baseRadius, baseRadius)
-            val verticalScale = scaleY
+            val leftCornerTopLeft = Offset(-s, offsetY - s)
+            val rightCornerTopLeft = Offset(size.width - r, offsetY - s)
+            val cornerSize = Size(baseRadius, baseRadius)
         }
     } else null
 
@@ -265,20 +265,10 @@ fun Modifier.topRoundedShadowAndBorder(
             if (topBrush != null) {
                 drawRect(topBrush, Offset(r, -topReach), topSize)
             }
-            drawRect(leftBrush, Offset(-s, r), sideSize)
-            drawRect(rightBrush, Offset(size.width, r), sideSize)
-
-            // Scale vertically around each top corner arc's center so X stays `s` and Y becomes `s - offsetY`
-            withTransform({
-                scale(scaleX = 1f, scaleY = verticalScale, pivot = leftCenter)
-            }) {
-                drawRect(topLeftBrush, Offset(-s, -s), baseCornerSize)
-            }
-            withTransform({
-                scale(scaleX = 1f, scaleY = verticalScale, pivot = rightCenter)
-            }) {
-                drawRect(topRightBrush, Offset(size.width - r, -s), baseCornerSize)
-            }
+            drawRect(leftBrush, Offset(-s, sideStartY), sideSize)
+            drawRect(rightBrush, Offset(size.width, sideStartY), sideSize)
+            drawRect(topLeftBrush, leftCornerTopLeft, cornerSize)
+            drawRect(topRightBrush, rightCornerTopLeft, cornerSize)
         }
 
         drawContent()
@@ -363,7 +353,6 @@ fun Modifier.bottomRoundedShadowAndBorder(
     val r = cornerRadius.toPx().coerceAtMost(minOf(size.width / 2f, size.height))
     val s = shadowSize.toPx()
     val offsetY = shadowOffsetY.toPx()
-    val bottomReach = (s + offsetY).coerceAtLeast(0f)
     val strokePx = borderWidth.toPx()
     val edgeColors = listOf(shadowColor, Color.Transparent)
 
@@ -371,36 +360,39 @@ fun Modifier.bottomRoundedShadowAndBorder(
         val baseRadius = r + s
         val stopRatio = if (baseRadius > 0f) r / baseRadius else 0f
         val cornerStops = arrayOf(0f to shadowColor, stopRatio to shadowColor, 1f to Color.Transparent)
-        val sideHeight = (size.height - r).coerceAtLeast(0f)
-        val scaleY = if (baseRadius > 0f) (r + bottomReach) / baseRadius else 1f
+        val sideHeight = (size.height - r + offsetY).coerceAtLeast(0f)
+        val bottomReach = (s + offsetY).coerceAtLeast(0f)
 
         object {
-            val bottomBrush = Brush.verticalGradient(
-                colors = edgeColors,
-                startY = size.height,
-                endY = size.height + bottomReach
-            )
+            // Starts at `size.height` so there is no gap under the card, extending to `size.height + s + offsetY`
+            val bottomBrush = if (bottomReach > 0f) {
+                Brush.verticalGradient(
+                    colors = edgeColors,
+                    startY = size.height,
+                    endY = size.height + bottomReach
+                )
+            } else null
             val bottomSize = Size((size.width - 2 * r).coerceAtLeast(0f), bottomReach)
 
+            // Extended downward by `offsetY` to meet the shifted radial centers cleanly
             val leftBrush = Brush.horizontalGradient(edgeColors, startX = 0f, endX = -s)
             val rightBrush = Brush.horizontalGradient(edgeColors, startX = size.width, endX = size.width + s)
             val sideSize = Size(s, sideHeight)
 
-            // Base circular radial gradients using `r + s` (matches horizontal edge width `s`)
-            val leftCenter = Offset(r, size.height - r)
-            val rightCenter = Offset(size.width - r, size.height - r)
+            // Circular radials with radius `r + s` shifted down by `offsetY`
             val bottomLeftBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = leftCenter,
+                center = Offset(r, size.height - r + offsetY),
                 radius = baseRadius
             )
             val bottomRightBrush = Brush.radialGradient(
                 colorStops = cornerStops,
-                center = rightCenter,
+                center = Offset(size.width - r, size.height - r + offsetY),
                 radius = baseRadius
             )
-            val baseCornerSize = Size(baseRadius, baseRadius)
-            val verticalScale = scaleY
+            val leftCornerTopLeft = Offset(-s, size.height - r + offsetY)
+            val rightCornerTopLeft = Offset(size.width - r, size.height - r + offsetY)
+            val cornerSize = Size(baseRadius, baseRadius)
         }
     } else null
 
@@ -453,23 +445,13 @@ fun Modifier.bottomRoundedShadowAndBorder(
 
     onDrawWithContent {
         shadowData?.apply {
-            if (bottomReach > 0f) {
+            if (bottomBrush != null) {
                 drawRect(bottomBrush, Offset(r, size.height), bottomSize)
             }
             drawRect(leftBrush, Offset(-s, 0f), sideSize)
             drawRect(rightBrush, Offset(size.width, 0f), sideSize)
-
-            // Stretch vertically around each corner arc's center so X stays `s` and Y becomes `s + offsetY`
-            withTransform({
-                scale(scaleX = 1f, scaleY = verticalScale, pivot = leftCenter)
-            }) {
-                drawRect(bottomLeftBrush, Offset(-s, size.height - r), baseCornerSize)
-            }
-            withTransform({
-                scale(scaleX = 1f, scaleY = verticalScale, pivot = rightCenter)
-            }) {
-                drawRect(bottomRightBrush, Offset(size.width - r, size.height - r), baseCornerSize)
-            }
+            drawRect(bottomLeftBrush, leftCornerTopLeft, cornerSize)
+            drawRect(bottomRightBrush, rightCornerTopLeft, cornerSize)
         }
 
         drawContent()
