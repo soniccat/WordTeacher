@@ -68,6 +68,12 @@ Articles are processed locally with [Apache OpenNLP](https://opennlp.apache.org/
 
 The `words.wordlist` file is loaded into an in-memory [radix tree](../shared/src/commonMain/kotlin/com/aglushkov/wordteacher/shared/repository/dict/Trie.kt) on launch: it powers phrase highlighting in articles and live search suggestions. Word definitions come from the dict microservice or imported DSL dictionaries, so no offline dictionary is needed for highlighting (a network connection is required).
 
+## Design system
+
+Main colors: [Theme.kt](../shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/compose/Theme.kt)
+Redesigned version of shared UI components: [redesign](../shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/general/views/redesign)
+Old shared UI components: [views](../shared/src/composeSharedMain/kotlin/com/aglushkov/wordteacher/shared/general/views)
+
 ## Where to go next
 
 * [features.md](features.md) — every app screen and the learning flow with spaced repetition.
