@@ -5,6 +5,7 @@ import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.general.resource.ResourceRepository
 import com.aglushkov.wordteacher.shared.general.resource.isLoaded
 import com.aglushkov.wordteacher.shared.general.resource.isLoadedOrError
+import com.aglushkov.wordteacher.shared.general.resource.isLoading
 import com.aglushkov.wordteacher.shared.general.v
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.*
@@ -73,6 +74,9 @@ suspend fun <T> Flow<Resource<T>>.collectUntilLoaded(): Resource<T> {
     }.collect()
     return res
 }
+
+suspend fun <T> Flow<Resource<T>>.collectWhileLoading() =
+    takeWhile { it.isLoading() }.collect()
 
 suspend fun <T> Flow<Resource<T>>.collectUntilDone(): Resource<T> {
     var res: Resource<T> = Resource.Uninitialized()

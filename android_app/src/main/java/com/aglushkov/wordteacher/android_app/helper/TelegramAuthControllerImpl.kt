@@ -9,8 +9,10 @@ import com.aglushkov.wordteacher.shared.general.auth.TelegramAuthController
 import com.aglushkov.wordteacher.shared.general.auth.TelegramAuthData
 import com.aglushkov.wordteacher.shared.general.extensions.collectUntilDone
 import com.aglushkov.wordteacher.shared.general.extensions.collectUntilDoneForVersion
+import com.aglushkov.wordteacher.shared.general.extensions.collectWhileLoading
 import com.aglushkov.wordteacher.shared.general.extensions.takeUntilLoadedOrErrorForVersion
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.general.resource.isLoaded
 import com.aglushkov.wordteacher.shared.general.resource.isLoadedOrError
 import com.aglushkov.wordteacher.shared.general.resource.isLoading
 import kotlinx.coroutines.CancellationException
@@ -35,6 +37,7 @@ class TelegramAuthControllerImpl(
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var authJob: Job? = null
     private var cancelJob: Job? = null
+    private var isHandleLoginResponseInProgress = false
 
     private var weakActivity: WeakReference<ComponentActivity>? = null
     private var authDataState: MutableStateFlow<Resource<NetworkAuthData>> =
@@ -51,12 +54,11 @@ class TelegramAuthControllerImpl(
                 event: Lifecycle.Event
             ) {
                 if (event == Lifecycle.Event.ON_RESUME || event == Lifecycle.Event.ON_START) {
-                    if (authJob != null) {
+                    if (authJob != null && !isHandleLoginResponseInProgress) {
                         cancelJob?.cancel()
                         cancelJob = scope.launch {
                             delay(3000)
                             authJob?.cancel(CancellationException())
-                            authJob = null
                         }
                     }
                 }
@@ -68,17 +70,20 @@ class TelegramAuthControllerImpl(
                 if (authJob?.isActive == true && telegramLoginInitializer.matchesRedirect(uri)) {
                     cancelJob?.cancel()
                     cancelJob = null
+                    isHandleLoginResponseInProgress = true
                     TelegramLogin.handleLoginResponse(
                         uri,
                         onSuccess = { loginData ->
                             authDataState.value = Resource.Loaded(
                                 TelegramAuthData(token = loginData.idToken)
                             )
+                            isHandleLoginResponseInProgress = false
                         }, onError = { error ->
                             authDataState.value = Resource.Error(
                                 RuntimeException("Login failed: ${error.message}"),
                                 canTryAgain = true,
                             )
+                            isHandleLoginResponseInProgress = false
                         }
                     )
                 }
@@ -95,24 +100,25 @@ class TelegramAuthControllerImpl(
         }
 
         launchSignIn()
-        authDataState.collectUntilDone()
+        authDataState.collectWhileLoading()
         return authDataState.value
     }
 
-    private suspend fun launchSignIn() {
+    private fun launchSignIn() {
         val safeActivity = weakActivity?.get() ?: return
         if (authDataState.value.isLoading()) {
             return
         }
 
         authDataState.value = Resource.Loading()
+        authJob?.cancel()
         authJob = scope.launch {
             TelegramLogin.startLogin(safeActivity)
-            authDataState.takeWhile { it.isLoading() }.collect()
+            authDataState.collectWhileLoading()
         }
 
         authJob?.invokeOnCompletion { e ->
-            if (e != null) {
+            if (e != null && !authDataState.isLoaded()) {
                 authDataState.update {
                     if (e is CancellationException) {
                         Resource.Uninitialized()
@@ -121,9 +127,8 @@ class TelegramAuthControllerImpl(
                     }
                 }
             }
+            authJob = null
         }
-        authJob?.join()
-        authJob = null
     }
 
     override fun launchSignOut() {
