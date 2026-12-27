@@ -2,6 +2,7 @@ package com.aglushkov.wordteacher.shared.general.extensions
 
 import com.aglushkov.wordteacher.shared.general.Logger
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.general.resource.ResourceRepository
 import com.aglushkov.wordteacher.shared.general.resource.isLoaded
 import com.aglushkov.wordteacher.shared.general.resource.isLoadedOrError
 import com.aglushkov.wordteacher.shared.general.v
@@ -14,53 +15,31 @@ fun <T> StateFlow<Resource<T>>.takeUntilLoadedOrErrorForVersion(
 ): Flow<Resource<T>> =
     untilLoadedOrErrorForVersion(version)
 
+suspend fun <T> ResourceRepository<T, *>.collectUntilDoneForVersion(
+    version: Int = value.version
+): Resource<T> =
+    stateFlow.takeUntilLoadedOrErrorForVersion(version = version).collectUntilDone()
+
+suspend fun <T> StateFlow<Resource<T>>.collectUntilDoneForVersion(
+    version: Int = value.version
+): Resource<T> =
+    takeUntilLoadedOrErrorForVersion(version = version).collectUntilDone()
+
 fun <T> Flow<Resource<T>>.untilLoadedOrErrorForVersion(
     version: Int
-): Flow<Resource<T>> {
-    return flow {
-        try {
-            // TODO: replace with transformWhile if possible
-            collect { newRes ->
-                Logger.v("got res with version(${newRes.version}), expecting (${version}):" + newRes)
-                applyResValueIfNeeded(
-                    startVersion = version,
-                    newRes = newRes,
-                    applyFun = {
-                        if (newRes.isLoadedOrError()) {
-                            emit(newRes)
-                            throw AbortFlowException(this)
-                        } else {
-                            emit(newRes)
-                        }
-                    },
-                    createOutdatedException = {
-                        AbortFlowException(this@flow)
-                    }
-                )
-            }
-        } catch (e: AbortFlowException) {
-            if (this != e.owner) {
-                throw e
-            }
-        }
-    }
-}
-
-private suspend fun <T> applyResValueIfNeeded(
-    startVersion: Int,
-    newRes: Resource<T>,
-    applyFun: suspend () -> Unit,
-    createOutdatedException: () -> CancellationException
-) {
+): Flow<Resource<T>> = transformWhile { newRes ->
+    Logger.v("got res with version(${newRes.version}), expecting ($version): $newRes")
     when {
-        startVersion == newRes.version -> {
-            applyFun()
+        version == newRes.version -> {
+            emit(newRes)
+            !newRes.isLoadedOrError() // Continue if not loaded/error; stop (false) if it is
         }
-        startVersion < newRes.version -> {
-            throw createOutdatedException()
+        version < newRes.version -> {
+            false // Abort collection without emitting
         }
         else -> {
-            Logger.v("Got value from prev version: version(${startVersion}) and newRes.version(${newRes.version})")
+            Logger.v("Got value from prev version: version($version) and newRes.version(${newRes.version})")
+            true // Ignore old version and keep collecting
         }
     }
 }

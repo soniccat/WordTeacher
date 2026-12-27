@@ -17,6 +17,7 @@ import com.aglushkov.wordteacher.android_app.helper.EmailOpenerImpl
 import com.aglushkov.wordteacher.android_app.helper.FileOpenControllerImpl
 import com.aglushkov.wordteacher.android_app.helper.GoogleAuthControllerImpl
 import com.aglushkov.wordteacher.android_app.helper.TelegramAuthControllerImpl
+import com.aglushkov.wordteacher.android_app.helper.TelegramLoginInitializer
 import com.aglushkov.wordteacher.android_app.helper.VKAuthControllerImpl
 import com.aglushkov.wordteacher.android_app.helper.WebLinkOpenerImpl
 import com.aglushkov.wordteacher.android_app.helper.YandexAuthControllerImpl
@@ -240,10 +241,14 @@ class AppModule {
 
     @AppComp
     @Provides
+    fun telegramLoginInitializer(context: Context): TelegramLoginInitializer =
+        TelegramLoginInitializer(context)
+
+    @AppComp
+    @Provides
     fun telegramAuthControllerImpl(
-        timeSource: TimeSource,
-        @IsDebug isDebug: Boolean,
-    ): TelegramAuthControllerImpl = TelegramAuthControllerImpl(timeSource, isDebug)
+        telegramLoginInitializer: TelegramLoginInitializer,
+    ): TelegramAuthControllerImpl = TelegramAuthControllerImpl(telegramLoginInitializer)
 
     @AppComp
     @Provides

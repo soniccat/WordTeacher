@@ -1,7 +1,6 @@
 package com.aglushkov.wordteacher.android_app
 
 import android.app.Application
-import android.content.res.Resources
 import co.touchlab.kermit.CommonWriter
 import co.touchlab.kermit.Severity
 import co.touchlab.kermit.StaticConfig
@@ -13,6 +12,7 @@ import com.aglushkov.wordteacher.android_app.di.DaggerAppComponent
 import com.aglushkov.wordteacher.android_app.di.GeneralModule
 import com.aglushkov.wordteacher.android_app.general.ActivityVisibilityResolver
 import com.aglushkov.wordteacher.android_app.general.RouterResolver
+import com.aglushkov.wordteacher.android_app.helper.TelegramLoginInitializer
 import com.aglushkov.wordteacher.android_app.tasks.CompositeWorkerFactory
 import com.aglushkov.wordteacher.shared.analytics.Analytics
 import com.aglushkov.wordteacher.shared.general.FileLogger
@@ -31,9 +31,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.Channel.Factory.UNLIMITED
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import org.telegram.login.TelegramLogin
 import javax.inject.Inject
 
 class GApp: Application(), AppComponentOwner, ActivityVisibilityResolver.Listener, Configuration.Provider {
@@ -56,6 +56,7 @@ class GApp: Application(), AppComponentOwner, ActivityVisibilityResolver.Listene
     @Inject lateinit var fileLogger: FileLogger
     @Inject lateinit var tasks: Array<Task>
     @Inject lateinit var symSpellRepository: SymSpellRepository
+    @Inject lateinit var telegramLoginInitializer: TelegramLoginInitializer
 
     override fun onCreate() {
         super.onCreate()
@@ -78,14 +79,6 @@ class GApp: Application(), AppComponentOwner, ActivityVisibilityResolver.Listene
             )
         )
         VKID.init(this)
-        TelegramLogin.init(
-            clientId = resources.getString(R.string.telegram_client_id),
-            redirectUri = buildString {
-                append("https://")
-                append(getTelegramRedirect(resources, appComponent.isDebug()))
-                append("/tglogin")
-            }
-        )
 
         routerResolver.attach()
         activityVisibilityResolver.listener = this
@@ -94,6 +87,10 @@ class GApp: Application(), AppComponentOwner, ActivityVisibilityResolver.Listene
         appComponent.connectivityManager().checkNetworkState()
 
         mainScope.launch(Dispatchers.IO) {
+            launch {
+                telegramLoginInitializer.load(Unit).collect()
+            }
+
             val taskChannel = Channel<Task>(UNLIMITED)
             launch {
                 taskChannel.receiveAsFlow().collect {
@@ -129,6 +126,3 @@ class GApp: Application(), AppComponentOwner, ActivityVisibilityResolver.Listene
             .setWorkerFactory(workerFactory)
             .build()
 }
-
-fun getTelegramRedirect(res: Resources, isDebug: Boolean) =
-    res.getString(if(isDebug) R.string.telegram_redirect_release else R.string.telegram_redirect_release)

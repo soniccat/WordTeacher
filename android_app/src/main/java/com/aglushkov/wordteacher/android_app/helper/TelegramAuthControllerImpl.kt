@@ -4,12 +4,14 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import com.aglushkov.wordteacher.android_app.getTelegramRedirect
-import com.aglushkov.wordteacher.shared.general.TimeSource
 import com.aglushkov.wordteacher.shared.general.auth.NetworkAuthData
 import com.aglushkov.wordteacher.shared.general.auth.TelegramAuthController
 import com.aglushkov.wordteacher.shared.general.auth.TelegramAuthData
+import com.aglushkov.wordteacher.shared.general.extensions.collectUntilDone
+import com.aglushkov.wordteacher.shared.general.extensions.collectUntilDoneForVersion
+import com.aglushkov.wordteacher.shared.general.extensions.takeUntilLoadedOrErrorForVersion
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.general.resource.isLoadedOrError
 import com.aglushkov.wordteacher.shared.general.resource.isLoading
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -27,8 +30,7 @@ import org.telegram.login.TelegramLogin
 import java.lang.ref.WeakReference
 
 class TelegramAuthControllerImpl(
-    val timeSource: TimeSource,
-    val isDebug: Boolean,
+    private val telegramLoginInitializer: TelegramLoginInitializer,
 ): TelegramAuthController {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var authJob: Job? = null
@@ -63,7 +65,7 @@ class TelegramAuthControllerImpl(
 
         activity.addOnNewIntentListener { it ->
             it.data?.let { uri ->
-                if (uri.host == getTelegramRedirect(activity.resources, isDebug)) {
+                if (authJob?.isActive == true && telegramLoginInitializer.matchesRedirect(uri)) {
                     cancelJob?.cancel()
                     cancelJob = null
                     TelegramLogin.handleLoginResponse(
@@ -85,8 +87,15 @@ class TelegramAuthControllerImpl(
     }
 
     override suspend fun signIn(): Resource<NetworkAuthData> {
+        val initialization = telegramLoginInitializer.collectUntilDoneForVersion()
+        if (initialization is Resource.Error) {
+            val error = initialization.copyWith<NetworkAuthData>(null)
+            authDataState.value = error
+            return error
+        }
+
         launchSignIn()
-        authDataState.takeWhile { it.isLoading() }.collect()
+        authDataState.collectUntilDone()
         return authDataState.value
     }
 
