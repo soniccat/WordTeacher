@@ -3,32 +3,23 @@
 
 package com.aglushkov.wordteacher.shared.features.dashboard
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.ChipDefaults
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.MaterialTheme
@@ -42,9 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.views.redesign.Header
 import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
@@ -70,11 +59,12 @@ import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.toAnnotatedString
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
-import com.aglushkov.wordteacher.shared.general.views.DownloadForOfflineButton
+import com.aglushkov.wordteacher.shared.general.views.redesign.DownloadForOfflineButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
 import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
+import com.aglushkov.wordteacher.shared.general.views.redesign.ContinueReadingButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.FilterChip
 import com.aglushkov.wordteacher.shared.general.views.redesign.MoreButton
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
@@ -177,6 +167,11 @@ fun dashboardItem(
     is ArticleViewItem -> ArticleTitleView(
         item,
         sectionPartType = item.sectionPartType,
+        trailing = {
+            ContinueReadingButton {
+                vm.onArticleClicked(item)
+            }
+        },
         onClick = {
             vm.onArticleClicked(item)
         },

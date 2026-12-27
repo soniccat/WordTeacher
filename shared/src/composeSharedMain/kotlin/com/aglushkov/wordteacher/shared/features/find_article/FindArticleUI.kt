@@ -42,7 +42,7 @@ import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.toAnnotatedString
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
-import com.aglushkov.wordteacher.shared.general.views.DownloadForOfflineButton
+import com.aglushkov.wordteacher.shared.general.views.redesign.DownloadForOfflineButton
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
 import wordteacher.shared.generated.resources.Res

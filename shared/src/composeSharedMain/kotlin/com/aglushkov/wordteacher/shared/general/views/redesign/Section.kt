@@ -123,6 +123,13 @@ private fun SectionPart(
                             dividerColor = dividerColor,
                             dividerPadding = dividerPadding
                         )
+                    } else if (sectionPartType == SectionPartType.SectionPartSingle) {
+                        fullRoundedShadowAndBorder(
+                            cornerRadius,
+                            shadowSize = shadowSize,
+                            borderColor = borderColor,
+                            borderWidth = borderWidth,
+                        )
                     } else {
                         horizontalShadowAndBorder(
                             shadowSize = shadowSize,
@@ -480,6 +487,126 @@ fun rememberSectionItemShape(
         SectionPartType.SectionPartTop -> RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
         SectionPartType.SectionPartBottom -> RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius)
         else -> RectangleShape
+    }
+}
+
+fun Modifier.fullRoundedShadowAndBorder(
+    cornerRadius: Dp,
+    shadowSize: Dp = 7.dp,
+    shadowOffsetY: Dp = 1.dp,
+    shadowColor: Color = Color(0x1417393B),
+    borderWidth: Dp = 1.dp,
+    borderColor: Color = Color.LightGray
+): Modifier = this.drawWithCache {
+    val r = cornerRadius.toPx().coerceAtMost(minOf(size.width / 2f, size.height / 2f))
+    val s = shadowSize.toPx()
+    val offsetY = shadowOffsetY.toPx()
+    val strokePx = borderWidth.toPx()
+    val edgeColors = listOf(shadowColor, Color.Transparent)
+
+    val shadowData = if (s > 0f) {
+        val baseRadius = r + s
+        val stopRatio = if (baseRadius > 0f) r / baseRadius else 0f
+        val cornerStops = arrayOf(0f to shadowColor, stopRatio to shadowColor, 1f to Color.Transparent)
+
+        val topReachValue = (s - offsetY).coerceAtLeast(0f)
+        val bottomReachValue = (s + offsetY).coerceAtLeast(0f)
+
+        val topCenterY = r + offsetY
+        val bottomCenterY = size.height - r + offsetY
+        val sideStartY = topCenterY
+        val sideHeight = (bottomCenterY - topCenterY).coerceAtLeast(0f)
+
+        object {
+            val topReach = topReachValue
+            val topBrush = if (topReachValue > 0f) {
+                Brush.verticalGradient(
+                    colors = edgeColors,
+                    startY = 0f,
+                    endY = -topReachValue
+                )
+            } else null
+            val topSize = Size((size.width - 2 * r).coerceAtLeast(0f), topReachValue)
+
+            val bottomBrush = if (bottomReachValue > 0f) {
+                Brush.verticalGradient(
+                    colors = edgeColors,
+                    startY = size.height,
+                    endY = size.height + bottomReachValue
+                )
+            } else null
+            val bottomSize = Size((size.width - 2 * r).coerceAtLeast(0f), bottomReachValue)
+
+            val leftBrush = Brush.horizontalGradient(edgeColors, startX = 0f, endX = -s)
+            val rightBrush = Brush.horizontalGradient(edgeColors, startX = size.width, endX = size.width + s)
+            val sideTopY = sideStartY
+            val sideSize = Size(s, sideHeight)
+
+            val topLeftBrush = Brush.radialGradient(
+                colorStops = cornerStops,
+                center = Offset(r, topCenterY),
+                radius = baseRadius
+            )
+            val topRightBrush = Brush.radialGradient(
+                colorStops = cornerStops,
+                center = Offset(size.width - r, topCenterY),
+                radius = baseRadius
+            )
+            val bottomLeftBrush = Brush.radialGradient(
+                colorStops = cornerStops,
+                center = Offset(r, bottomCenterY),
+                radius = baseRadius
+            )
+            val bottomRightBrush = Brush.radialGradient(
+                colorStops = cornerStops,
+                center = Offset(size.width - r, bottomCenterY),
+                radius = baseRadius
+            )
+
+            val topLeftPos = Offset(-s, offsetY - s)
+            val topRightPos = Offset(size.width - r, offsetY - s)
+            val bottomLeftPos = Offset(-s, bottomCenterY)
+            val bottomRightPos = Offset(size.width - r, bottomCenterY)
+            val cornerSize = Size(baseRadius, baseRadius)
+        }
+    } else null
+
+    val borderStroke = if (strokePx > 0f) Stroke(width = strokePx) else null
+    val halfStroke = strokePx / 2f
+    val innerR = (r - halfStroke).coerceAtLeast(0f)
+    val borderTopLeft = Offset(halfStroke, halfStroke)
+    val borderSize = Size((size.width - strokePx).coerceAtLeast(0f), (size.height - strokePx).coerceAtLeast(0f))
+    val borderCornerRadius = CornerRadius(innerR)
+
+    onDrawWithContent {
+        shadowData?.apply {
+            if (topBrush != null) {
+                drawRect(topBrush, Offset(r, -topReach), topSize)
+            }
+            if (bottomBrush != null) {
+                drawRect(bottomBrush, Offset(r, size.height), bottomSize)
+            }
+            if (sideSize.height > 0f) {
+                drawRect(leftBrush, Offset(-s, sideTopY), sideSize)
+                drawRect(rightBrush, Offset(size.width, sideTopY), sideSize)
+            }
+            drawRect(topLeftBrush, topLeftPos, cornerSize)
+            drawRect(topRightBrush, topRightPos, cornerSize)
+            drawRect(bottomLeftBrush, bottomLeftPos, cornerSize)
+            drawRect(bottomRightBrush, bottomRightPos, cornerSize)
+        }
+
+        drawContent()
+
+        if (borderStroke != null) {
+            drawRoundRect(
+                color = borderColor,
+                topLeft = borderTopLeft,
+                size = borderSize,
+                cornerRadius = borderCornerRadius,
+                style = borderStroke
+            )
+        }
     }
 }
 

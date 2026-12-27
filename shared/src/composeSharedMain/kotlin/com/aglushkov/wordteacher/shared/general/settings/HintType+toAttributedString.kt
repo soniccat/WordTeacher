@@ -15,6 +15,7 @@ import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.em
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -52,7 +53,7 @@ val HintInlineContent = mapOf(
     InlineTextContent(inlineTextPlaceholder) {
         TextIcon(
             imageResource = Res.drawable.download_for_offline,
-            tint = MaterialTheme.colors.secondary,
+            tint = LocalExtendedColors.current.downloadButtonIcon,
         )
     },
     DashboardCardsets_Add to

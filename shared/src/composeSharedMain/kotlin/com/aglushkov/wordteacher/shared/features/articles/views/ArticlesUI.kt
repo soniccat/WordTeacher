@@ -142,6 +142,7 @@ fun ArticleTitleView(
 fun ArticleTitleView(
     articleViewItem: ArticleViewItem,
     modifier: Modifier = Modifier,
+    trailing: @Composable (BoxScope.() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     sectionPartType: SectionPartType = SectionPartType.SectionPartNone,
     withTopDivider: Boolean = false,
@@ -158,6 +159,7 @@ fun ArticleTitleView(
     ) {
         CustomAnnotatedTextListItem(
             title = articleViewItem.name,
+            trailing = trailing,
             contentPadding = CustomTextListItemVerticalPaddings(),
         )
     }

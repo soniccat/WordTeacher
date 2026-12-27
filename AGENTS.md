@@ -62,4 +62,4 @@ If more details are required, read corresponding doc:
 
 # git
 
-Stage new files or modified files automatically
+Stage new files automatically

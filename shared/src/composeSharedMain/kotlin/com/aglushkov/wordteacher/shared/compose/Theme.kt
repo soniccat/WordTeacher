@@ -61,6 +61,8 @@ data class ExtendedColors(
 
     val buttonBg: Color,
     val buttonText: Color,
+    val downloadButtonBg: Color,
+    val downloadButtonIcon: Color,
 
     val hintBackgroundPrimary: Color,
     val hintBorderPrimary: Color,
@@ -95,6 +97,8 @@ val LightExtendedColors = ExtendedColors(
 
     buttonBg = primary21Light,
     buttonText = Color.White,
+    downloadButtonBg = primary5Light,
+    downloadButtonIcon = secondary2,
 
     hintBackgroundPrimary = primary6Light,
     hintBorderPrimary = primary10Light,
@@ -129,6 +133,8 @@ val DarkExtendedColors = ExtendedColors(
 
     buttonBg = primary21Light,
     buttonText = Color.White,
+    downloadButtonBg = primary5Light,
+    downloadButtonIcon = secondary2,
 
     hintBackgroundPrimary = primary6Light,
     hintBorderPrimary = primary10Light,
