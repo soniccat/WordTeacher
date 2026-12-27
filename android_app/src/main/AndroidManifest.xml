@@ -38,16 +38,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https"
-                    android:host="app947223760-login.tg.dev"
+                    android:host="@string/telegram_redirect_host_1"
                     android:path="/tglogin" />
                 <data android:scheme="https"
-                    android:host="app3911968464-login.tg.dev"
+                    android:host="@string/telegram_redirect_host_2"
                     android:path="/tglogin" />
                 <data android:scheme="https"
-                    android:host="app508408002-login.tg.dev"
+                    android:host="@string/telegram_redirect_host_3"
                     android:path="/tglogin" />
                 <data android:scheme="https"
-                    android:host="app496254186-login.tg.dev"
+                    android:host="@string/telegram_redirect_host_4"
                     android:path="/tglogin" />
             </intent-filter>
         </activity>
