@@ -1,0 +1,218 @@
+CREATE TABLE IF NOT EXISTS DBBook (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  title TEXT NOT NULL,
+  authorsJson TEXT NOT NULL,
+  language TEXT,
+  format TEXT NOT NULL,
+  publisher TEXT,
+  identifier TEXT,
+  description TEXT,
+  sourceKind TEXT NOT NULL,
+  source TEXT,
+  fingerprint TEXT NOT NULL UNIQUE,
+  fileKey TEXT NOT NULL UNIQUE,
+  coverAssetId TEXT,
+  addedAt INTEGER,
+  isComplete INTEGER NOT NULL DEFAULT 0,
+  importState TEXT NOT NULL DEFAULT 'IMPORTING',
+  contentVersion INTEGER NOT NULL,
+  styleVersion INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS DBBookLibrary ON DBBook(importState, addedAt, id);
+
+CREATE TABLE IF NOT EXISTS DBBookSection (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  sectionId INTEGER NOT NULL,
+  orderIndex INTEGER NOT NULL,
+  label TEXT,
+  resourceKey TEXT NOT NULL,
+  language TEXT,
+  isLinear INTEGER NOT NULL,
+  stylesheetKeysJson TEXT NOT NULL,
+  mediaOverlayKey TEXT,
+  PRIMARY KEY (bookId, sectionId)
+);
+
+CREATE INDEX IF NOT EXISTS DBBookReadingOrder ON DBBookSection(bookId, orderIndex);
+
+CREATE TABLE IF NOT EXISTS DBBookChunk (
+  bookId INTEGER NOT NULL,
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  utf16Length INTEGER NOT NULL,
+  styleJson TEXT NOT NULL,
+  PRIMARY KEY (bookId, sectionId, chunkIndex),
+  FOREIGN KEY (bookId, sectionId) REFERENCES DBBookSection(bookId, sectionId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookAnchor (
+  bookId INTEGER NOT NULL,
+  resourceKey TEXT NOT NULL,
+  fragmentId TEXT NOT NULL,
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  utf16Offset INTEGER NOT NULL,
+  PRIMARY KEY (bookId, resourceKey, fragmentId),
+  FOREIGN KEY (bookId, sectionId, chunkIndex) REFERENCES DBBookChunk(bookId, sectionId, chunkIndex)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookNavigationEntry (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  entryId INTEGER NOT NULL,
+  parentId INTEGER,
+  siblingOrder INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  provenance TEXT NOT NULL,
+  originalHref TEXT,
+  resourceKey TEXT,
+  fragmentId TEXT,
+  PRIMARY KEY (bookId, entryId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookAsset (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  assetId TEXT NOT NULL,
+  resourceKey TEXT,
+  mimeType TEXT NOT NULL,
+  fileKey TEXT NOT NULL,
+  byteCount INTEGER NOT NULL,
+  width INTEGER,
+  height INTEGER,
+  PRIMARY KEY (bookId, assetId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookProgress (
+  bookId INTEGER PRIMARY KEY NOT NULL REFERENCES DBBook(id),
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  utf16Offset INTEGER NOT NULL,
+  contentVersion INTEGER NOT NULL,
+  resourceKey TEXT,
+  fragmentId TEXT,
+  textContext TEXT,
+  updatedAt INTEGER NOT NULL,
+  FOREIGN KEY (bookId, sectionId, chunkIndex) REFERENCES DBBookChunk(bookId, sectionId, chunkIndex)
+);
+
+selectSummaries:
+SELECT DBBook.id, title, authorsJson, language, format, addedAt, isComplete, coverAssetId,
+       DBBookProgress.updatedAt AS lastReadAt
+FROM DBBook LEFT JOIN DBBookProgress ON DBBook.id = DBBookProgress.bookId
+WHERE importState = 'READY'
+ORDER BY addedAt DESC, DBBook.id DESC;
+
+selectReady:
+SELECT * FROM DBBook WHERE id = ? AND importState = 'READY';
+
+selectReadyIdByFingerprint:
+SELECT id FROM DBBook WHERE fingerprint = ? AND importState = 'READY';
+
+selectDeletingFileKey:
+SELECT fileKey FROM DBBook WHERE id = ? AND importState = 'DELETING';
+
+selectPending:
+SELECT id, fileKey FROM DBBook WHERE importState != 'READY';
+
+selectFileKeys:
+SELECT fileKey FROM DBBook;
+
+insertBook:
+INSERT INTO DBBook(title, authorsJson, language, format, publisher, identifier, description,
+                   sourceKind, source, fingerprint, fileKey, contentVersion, styleVersion)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertedBookId:
+SELECT last_insert_rowid();
+
+markReady:
+UPDATE DBBook SET importState = 'READY', addedAt = ?, coverAssetId = ?
+WHERE id = ? AND importState = 'IMPORTING';
+
+markDeleting:
+UPDATE DBBook SET importState = 'DELETING' WHERE id = ? AND importState = 'READY';
+
+setComplete:
+UPDATE DBBook SET isComplete = ? WHERE id = ? AND importState = 'READY';
+
+insertSection:
+INSERT INTO DBBookSection VALUES ?;
+
+updateSection:
+UPDATE DBBookSection SET label = ?, language = ?, stylesheetKeysJson = ?
+WHERE bookId = ? AND sectionId = ?;
+
+selectSections:
+SELECT * FROM DBBookSection WHERE bookId = ? ORDER BY orderIndex;
+
+insertChunk:
+INSERT INTO DBBookChunk VALUES ?;
+
+selectChunks:
+SELECT DBBookChunk.sectionId, chunkIndex, text, utf16Length, styleJson
+FROM DBBookChunk JOIN DBBook ON DBBook.id = DBBookChunk.bookId
+WHERE bookId = ? AND sectionId = ? AND chunkIndex >= ? AND importState = 'READY'
+ORDER BY chunkIndex LIMIT ?;
+
+insertAnchor:
+INSERT OR IGNORE INTO DBBookAnchor VALUES ?;
+
+selectAnchor:
+SELECT sectionId, chunkIndex, utf16Offset FROM DBBookAnchor
+WHERE bookId = ? AND resourceKey = ? AND fragmentId = ?;
+
+selectReadyAnchor:
+SELECT sectionId, chunkIndex, utf16Offset FROM DBBookAnchor
+JOIN DBBook ON DBBook.id = DBBookAnchor.bookId
+WHERE bookId = ? AND resourceKey = ? AND fragmentId = ? AND importState = 'READY';
+
+insertNavigation:
+INSERT INTO DBBookNavigationEntry VALUES ?;
+
+selectNavigation:
+SELECT DBBookNavigationEntry.entryId, parentId, siblingOrder, label, kind, provenance, originalHref,
+       DBBookNavigationEntry.resourceKey, DBBookNavigationEntry.fragmentId,
+       DBBookAnchor.sectionId, DBBookAnchor.chunkIndex, DBBookAnchor.utf16Offset
+FROM DBBookNavigationEntry
+LEFT JOIN DBBookAnchor ON DBBookAnchor.bookId = DBBookNavigationEntry.bookId
+ AND DBBookAnchor.resourceKey = DBBookNavigationEntry.resourceKey
+ AND DBBookAnchor.fragmentId = DBBookNavigationEntry.fragmentId
+WHERE DBBookNavigationEntry.bookId = ?
+ORDER BY DBBookNavigationEntry.entryId;
+
+insertAsset:
+INSERT INTO DBBookAsset VALUES ?;
+
+selectReadyAsset:
+SELECT DBBookAsset.*, DBBook.fileKey AS bookFileKey FROM DBBookAsset
+JOIN DBBook ON DBBook.id = DBBookAsset.bookId
+WHERE bookId = ? AND assetId = ? AND importState = 'READY';
+
+upsertProgress:
+INSERT OR REPLACE INTO DBBookProgress VALUES ?;
+
+selectProgress:
+SELECT * FROM DBBookProgress WHERE bookId = ?;
+
+deleteProgress:
+DELETE FROM DBBookProgress WHERE bookId = ?;
+
+deleteNavigation:
+DELETE FROM DBBookNavigationEntry WHERE bookId = ?;
+
+deleteAnchors:
+DELETE FROM DBBookAnchor WHERE bookId = ?;
+
+deleteChunks:
+DELETE FROM DBBookChunk WHERE bookId = ?;
+
+deleteSections:
+DELETE FROM DBBookSection WHERE bookId = ?;
+
+deleteAssets:
+DELETE FROM DBBookAsset WHERE bookId = ?;
+
+deleteBook:
+DELETE FROM DBBook WHERE id = ?;

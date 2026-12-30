@@ -1,0 +1,99 @@
+CREATE TABLE IF NOT EXISTS DBBook (
+  id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+  title TEXT NOT NULL,
+  authorsJson TEXT NOT NULL,
+  language TEXT,
+  format TEXT NOT NULL,
+  publisher TEXT,
+  identifier TEXT,
+  description TEXT,
+  sourceKind TEXT NOT NULL,
+  source TEXT,
+  fingerprint TEXT NOT NULL UNIQUE,
+  fileKey TEXT NOT NULL UNIQUE,
+  coverAssetId TEXT,
+  addedAt INTEGER,
+  isComplete INTEGER NOT NULL DEFAULT 0,
+  importState TEXT NOT NULL DEFAULT 'IMPORTING',
+  contentVersion INTEGER NOT NULL,
+  styleVersion INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS DBBookLibrary ON DBBook(importState, addedAt, id);
+
+CREATE TABLE IF NOT EXISTS DBBookSection (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  sectionId INTEGER NOT NULL,
+  orderIndex INTEGER NOT NULL,
+  label TEXT,
+  resourceKey TEXT NOT NULL,
+  language TEXT,
+  isLinear INTEGER NOT NULL,
+  stylesheetKeysJson TEXT NOT NULL,
+  mediaOverlayKey TEXT,
+  PRIMARY KEY (bookId, sectionId)
+);
+
+CREATE INDEX IF NOT EXISTS DBBookReadingOrder ON DBBookSection(bookId, orderIndex);
+
+CREATE TABLE IF NOT EXISTS DBBookChunk (
+  bookId INTEGER NOT NULL,
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  utf16Length INTEGER NOT NULL,
+  styleJson TEXT NOT NULL,
+  PRIMARY KEY (bookId, sectionId, chunkIndex),
+  FOREIGN KEY (bookId, sectionId) REFERENCES DBBookSection(bookId, sectionId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookAnchor (
+  bookId INTEGER NOT NULL,
+  resourceKey TEXT NOT NULL,
+  fragmentId TEXT NOT NULL,
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  utf16Offset INTEGER NOT NULL,
+  PRIMARY KEY (bookId, resourceKey, fragmentId),
+  FOREIGN KEY (bookId, sectionId, chunkIndex) REFERENCES DBBookChunk(bookId, sectionId, chunkIndex)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookNavigationEntry (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  entryId INTEGER NOT NULL,
+  parentId INTEGER,
+  siblingOrder INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  provenance TEXT NOT NULL,
+  originalHref TEXT,
+  resourceKey TEXT,
+  fragmentId TEXT,
+  PRIMARY KEY (bookId, entryId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookAsset (
+  bookId INTEGER NOT NULL REFERENCES DBBook(id),
+  assetId TEXT NOT NULL,
+  resourceKey TEXT,
+  mimeType TEXT NOT NULL,
+  fileKey TEXT NOT NULL,
+  byteCount INTEGER NOT NULL,
+  width INTEGER,
+  height INTEGER,
+  PRIMARY KEY (bookId, assetId)
+);
+
+CREATE TABLE IF NOT EXISTS DBBookProgress (
+  bookId INTEGER PRIMARY KEY NOT NULL REFERENCES DBBook(id),
+  sectionId INTEGER NOT NULL,
+  chunkIndex INTEGER NOT NULL,
+  utf16Offset INTEGER NOT NULL,
+  contentVersion INTEGER NOT NULL,
+  resourceKey TEXT,
+  fragmentId TEXT,
+  textContext TEXT,
+  updatedAt INTEGER NOT NULL,
+  FOREIGN KEY (bookId, sectionId, chunkIndex) REFERENCES DBBookChunk(bookId, sectionId, chunkIndex)
+);
+

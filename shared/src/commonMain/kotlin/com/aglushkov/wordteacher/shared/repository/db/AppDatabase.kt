@@ -70,6 +70,7 @@ class AppDatabase(
     )
 
     val articles = Articles()
+    val books = BookDatabase(db)
     val sentencesNLP = DBNLPSentences()
     val cardSets = CardSets()
     val cards = Cards()

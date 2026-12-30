@@ -1,0 +1,211 @@
+package com.aglushkov.wordteacher.shared.repository.book
+
+import com.aglushkov.wordteacher.shared.general.Logger
+import com.aglushkov.wordteacher.shared.general.e
+import com.aglushkov.wordteacher.shared.general.TimeSource
+import com.aglushkov.wordteacher.shared.general.resource.RESOURCE_UNDEFINED_PROGRESS
+import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.model.*
+import com.aglushkov.wordteacher.shared.repository.db.AppDatabase
+import com.aglushkov.wordteacher.shared.repository.db.BookDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okio.IOException
+import okio.Source
+
+class BookImportRepository internal constructor(
+    private val database: AppDatabase,
+    private val files: BookFileStore,
+    private val detector: BookFormatDetector,
+    private val parsers: Map<BookFormat, BookParser>,
+    private val urlLoader: BookUrlLoader,
+    private val timeSource: TimeSource,
+) {
+    private val books = database.books
+
+    fun import(source: BookImportSource): Flow<Resource<Long>> = flow<Resource<Long>> {
+        emit(Resource.Loading(progress = RESOURCE_UNDEFINED_PROGRESS))
+        database.awaitBooks()
+        val id = files.mutationLock.withLock {
+            reconcileLocked()
+            var lastProgress = RESOURCE_UNDEFINED_PROGRESS
+            importLocked(source) { progress ->
+                if (progress - lastProgress >= 0.01f) {
+                    emit(Resource.Loading(progress = progress))
+                    lastProgress = progress
+                }
+            }
+        }
+        emit(Resource.Loaded(id))
+    }.catch { error ->
+        if (error is CancellationException || error !is Exception) throw error
+        val reason = (error as? BookImportException)?.reason
+        emit(Resource.Error(error, canTryAgain = reason == null ||
+            reason == BookImportException.Reason.NETWORK || reason == BookImportException.Reason.FILE_ACCESS))
+    }.flowOn(Dispatchers.IO)
+
+    suspend fun reconcile() = withContext(Dispatchers.IO) {
+        database.awaitBooks()
+        files.mutationLock.withLock { reconcileLocked() }
+    }
+
+    private fun reconcileLocked() {
+        for (row in books.pending()) {
+            try {
+                files.delete(row.fileKey)
+                books.deleteRows(row.id)
+            } catch (error: IOException) {
+                Logger.e("Could not clean up book ${row.id}", "BookImportRepository")
+            }
+        }
+        files.removeOrphans(books.fileKeys().toSet())
+    }
+
+    private suspend fun importLocked(source: BookImportSource, progress: suspend (Float) -> Unit): Long {
+        val key = files.createStage()
+        var pendingId: Long? = null
+        try {
+            val path = files.stagedSource(key)
+            val fingerprint: String
+            val sourceKind: BookSourceKind
+            val sourceLabel: String?
+            when (source) {
+                is BookImportSource.File -> {
+                    sourceKind = BookSourceKind.FILE
+                    sourceLabel = source.displayName
+                    fingerprint = try {
+                        files.stageFile(path, source.open())
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: BookImportException) {
+                        throw error
+                    } catch (error: Exception) {
+                        throw BookImportException(BookImportException.Reason.FILE_ACCESS, "Could not read the book file", error)
+                    }
+                }
+                is BookImportSource.Url -> {
+                    sourceKind = BookSourceKind.URL
+                    sourceLabel = source.url
+                    fingerprint = files.writeSource(path) { output ->
+                        urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
+                    }
+                }
+            }
+            val duplicate = books.existingBook(fingerprint)
+            if (duplicate != null) {
+                files.discardStage(key)
+                return duplicate
+            }
+            val format = detector.detect(path)
+            val parser = parsers[format]
+                ?: throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, "Unsupported book format")
+            val sink = DatabaseBookImportSink(
+                books, files, key, onBegin = { metadata ->
+                    books.beginImport(metadata, format, sourceKind, sourceLabel, fingerprint, key)
+                        .also { pendingId = it }
+                }, onProgress = { fraction -> progress(0.35f + 0.64f * (fraction ?: 0f)) },
+            )
+            progress(0.35f)
+            val fallbackTitle = (source as? BookImportSource.File)?.displayName
+                ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Untitled book"
+            val cover = parser.parse(path, fallbackTitle, sink)
+            sink.finish()
+            currentCoroutineContext().ensureActive()
+            files.promote(key)
+            val id = checkNotNull(pendingId)
+            books.markReady(id, timeSource.timeInMilliseconds(), cover)
+            return id
+        } catch (error: Throwable) {
+            try {
+                files.delete(key)
+                pendingId?.let(books::deleteRows)
+            } catch (cleanupError: Exception) {
+                error.addSuppressed(cleanupError)
+            }
+            throw error
+        }
+    }
+}
+
+private class DatabaseBookImportSink(
+    private val books: BookDatabase,
+    private val files: BookFileStore,
+    private val key: String,
+    private val onBegin: (BookMetadata) -> Long,
+    private val onProgress: suspend (Float?) -> Unit,
+) : BookImportSink {
+    private var bookId: Long? = null
+    private val id: Long get() = checkNotNull(bookId)
+    private var entryId = 0L
+    private val chunks = mutableListOf<Pair<BookChunk, List<BookAnchor>>>()
+
+    override fun begin(metadata: BookMetadata) {
+        check(bookId == null)
+        bookId = onBegin(metadata)
+    }
+
+    override fun beginSection(section: BookSection) {
+        flushChunks()
+        books.addSection(id, section)
+    }
+
+    override fun updateSection(section: BookSection) {
+        books.updateSection(id, section)
+    }
+
+    override fun chunk(chunk: BookChunk, anchors: List<BookAnchor>) {
+        check(chunk.text.length <= MAX_BOOK_CHUNK_LENGTH)
+        chunks.add(chunk to anchors)
+        if (chunks.size >= 16) flushChunks()
+    }
+
+    override fun hasAnchor(target: BookTarget): Boolean {
+        flushChunks()
+        return books.hasAnchor(id, target)
+    }
+
+    override fun navigation(
+        kind: BookNavigationKind,
+        entries: List<BookNavigationTarget>,
+        provenance: BookNavigationProvenance,
+    ) {
+        flushChunks()
+        val published = mutableListOf<BookNavigationEntry>()
+        fun add(list: List<BookNavigationTarget>, parent: Long?) {
+            for ((order, entry) in list.withIndex()) {
+                val entryId = ++this.entryId
+                published.add(BookNavigationEntry(entryId, parent, order.toLong(), entry.label, kind,
+                    provenance, entry.originalHref, entry.target, null))
+                add(entry.children, entryId)
+            }
+        }
+        add(entries, null)
+        books.addNavigation(id, published)
+    }
+
+    override suspend fun asset(
+        id: String, resourceKey: String?, mimeType: String, width: Int?, height: Int?, open: () -> Source,
+    ): okio.Path {
+        val (path, size) = files.stageAsset(key, open())
+        books.addAsset(this.id, id, resourceKey, mimeType, path.name, size, width, height)
+        return path
+    }
+
+    override suspend fun progress(fraction: Float?) = onProgress(fraction)
+
+    fun finish() = flushChunks()
+
+    private fun flushChunks() {
+        if (chunks.isEmpty()) return
+        books.addChunks(id, chunks)
+        chunks.clear()
+    }
+}
