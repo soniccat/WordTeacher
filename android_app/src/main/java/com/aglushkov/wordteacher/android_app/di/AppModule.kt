@@ -43,6 +43,9 @@ import com.aglushkov.wordteacher.shared.general.settings.SettingStore
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.repository.article.ArticleParserRepository
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
+import com.aglushkov.wordteacher.shared.repository.book.AndroidBookRepositories
+import com.aglushkov.wordteacher.shared.repository.book.BookImportRepository
+import com.aglushkov.wordteacher.shared.repository.book.BookRepository
 import com.aglushkov.wordteacher.shared.repository.cardset.CardSetsRepository
 import com.aglushkov.wordteacher.shared.repository.db.AppDatabase
 import com.aglushkov.wordteacher.shared.repository.db.DatabaseDriverFactory
@@ -105,6 +108,21 @@ class AppModule {
     fun basePath(
         context: Context
     ): Path = context.filesDir.absolutePath.toPath()
+
+    @AppComp
+    @Provides
+    fun bookRepositories(
+        database: AppDatabase,
+        fileSystem: FileSystem,
+        @BasePath basePath: Path,
+        timeSource: TimeSource,
+    ): AndroidBookRepositories = AndroidBookRepositories(database, fileSystem, basePath, timeSource)
+
+    @Provides
+    fun bookRepository(repositories: AndroidBookRepositories): BookRepository = repositories.books
+
+    @Provides
+    fun bookImportRepository(repositories: AndroidBookRepositories): BookImportRepository = repositories.imports
 
     @ToggleUrl
     @AppComp

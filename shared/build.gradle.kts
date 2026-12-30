@@ -71,7 +71,7 @@ kotlin {
             implementation(libs.datastorePreference)
             implementation(libs.kotlinxIo.okio)
 
-            val version = "0.5.0"
+            val version = "0.7.0"
 
             // For parsing HTML
             implementation("com.mohamedrejeb.ksoup:ksoup-html:$version")
@@ -104,6 +104,8 @@ kotlin {
             dependencies {
                 implementation(libs.androidx.material) // for colorOnPrimary in xmls
                 implementation(libs.sqlDelightAndroidDriver)
+                implementation(libs.readiumShared)
+                implementation(libs.readiumStreamer)
                 api(libs.androidx.activity.compose)
                 api(libs.appmetrica)
                 api(libs.ktorOkHttp)

@@ -27,6 +27,7 @@ yandexId = "3.3.0"
 appmetrica = "8.6.0"
 kermit = "2.2.0"
 jsoup = "1.23.2"
+readium = "3.4.0"
 okio = "3.18.2"
 # blocker to update https://github.com/GrapheneOS/SpeechServices/issues/32
 opennlp = "2.5.10"
@@ -80,6 +81,8 @@ daggerCompiler = { module = "com.google.dagger:dagger-compiler", version.ref = "
 appmetrica = { module = "io.appmetrica.analytics:analytics", version.ref = "appmetrica"}
 logger = { module = "co.touchlab:kermit", version.ref = "kermit" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+readiumShared = { module = "org.readium.kotlin-toolkit:readium-shared", version.ref = "readium" }
+readiumStreamer = { module = "org.readium.kotlin-toolkit:readium-streamer", version.ref = "readium" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
 okioFakeFileSystem = { module = "com.squareup.okio:okio-fakefilesystem", version.ref = "okio" }
 opennlp = {module = "org.apache.opennlp:opennlp-tools", version.ref = "opennlp" }

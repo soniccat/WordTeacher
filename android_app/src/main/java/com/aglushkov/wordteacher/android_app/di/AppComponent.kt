@@ -36,6 +36,8 @@ import com.aglushkov.wordteacher.shared.general.TimeSource
 import com.aglushkov.wordteacher.shared.general.connectivity.ConnectivityManager
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
+import com.aglushkov.wordteacher.shared.repository.book.BookImportRepository
+import com.aglushkov.wordteacher.shared.repository.book.BookRepository
 import com.aglushkov.wordteacher.shared.repository.cardset.CardSetsRepository
 import com.aglushkov.wordteacher.shared.repository.cardsetsearch.CardSetSearchRepository
 import com.aglushkov.wordteacher.shared.repository.config.ConfigRepository
@@ -74,6 +76,8 @@ interface AppComponent:
     SettingsDependencies,
     FindArticleDependencies {
 
+    fun bookRepository(): BookRepository
+    fun bookImportRepository(): BookImportRepository
     fun serviceRepository(): ServiceRepository
     fun wordTeacherWordServiceFactory(): WordTeacherWordServiceFactory
     fun fillMisspellingDBControllerImpl(): FillMisspellingDBControllerImpl
