@@ -20,6 +20,17 @@ sealed interface BookImportSource {
     data class Url(val url: String) : BookImportSource
 }
 
+sealed interface BookUrlImportResult {
+    data class Imported(val bookId: Long) : BookUrlImportResult
+    data class WebPage(val downloads: List<BookDownloadLink>) : BookUrlImportResult
+}
+
+data class BookDownloadLink(val url: String, val label: String)
+
+internal fun interface BookDownloadDiscovery {
+    fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>?
+}
+
 class BookImportException(
     val reason: Reason,
     message: String,

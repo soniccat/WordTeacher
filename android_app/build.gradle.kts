@@ -180,4 +180,5 @@ dependencies {
     add("ksp", libs.daggerCompiler)
     debugImplementation(compose.uiTooling)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    implementation(libs.androidSvg)
 }

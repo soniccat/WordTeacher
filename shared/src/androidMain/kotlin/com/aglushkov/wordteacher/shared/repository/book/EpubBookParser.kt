@@ -13,6 +13,7 @@ import okio.Buffer
 import okio.Path
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
 import org.jsoup.parser.Parser
 import org.readium.r2.shared.publication.Layout
 import org.readium.r2.shared.publication.Link
@@ -133,7 +134,8 @@ internal class EpubBookParser : BookParser {
                 if (content.isHtml()) {
                     val document = parseMarkup(archive, key, MAX_XHTML_BYTES)
                     val styles = collectStyles(document, key, archive, assetResources.keys, sink)
-                    val sectionHeadings = BookMarkupMapper(section, styles.css, assetResources.keys, sink, job)
+                    val vectors = stageInlineVectors(document, key, sink)
+                    val sectionHeadings = BookMarkupMapper(section, styles.css, assetResources.keys, sink, job, vectors)
                         .map(document.body())
                     sink.updateSection(section.copy(
                         label = document.title().takeIf { it.isNotBlank() }?.take(1024)
@@ -188,6 +190,19 @@ internal class EpubBookParser : BookParser {
             val parser = (if (xml) Parser.xmlParser() else Parser.htmlParser()).setMaxDepth(MAX_MARKUP_DEPTH)
             Jsoup.parse(it, null, "", parser)
         }
+
+    private suspend fun stageInlineVectors(document: Document, key: String, sink: BookImportSink): Map<Element, String> {
+        val vectors = mutableMapOf<Element, String>()
+        for ((index, svg) in document.select("svg").take(64).withIndex()) {
+            val markup = svg.clone().attr("xmlns", "http://www.w3.org/2000/svg")
+                .attr("xmlns:xlink", "http://www.w3.org/1999/xlink").outerHtml()
+            if (markup.length > 256 * 1024) continue
+            val id = "\u0000svg:$key:$index"
+            sink.asset(id, null, "image/svg+xml") { Buffer().writeUtf8(markup) }
+            vectors[svg] = id
+        }
+        return vectors
+    }
 
     private data class Styles(val keys: List<String>, val css: List<String>)
 

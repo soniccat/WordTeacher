@@ -6,6 +6,7 @@ import kotlinx.coroutines.ensureActive
 import org.jsoup.nodes.Element
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
+import java.util.IdentityHashMap
 
 internal class BookMarkupMapper(
     private val section: BookSection,
@@ -13,6 +14,7 @@ internal class BookMarkupMapper(
     private val assets: Set<String>,
     private val sink: BookImportSink,
     private val job: Job?,
+    private val inlineSvgs: Map<Element, String> = emptyMap(),
 ) {
     private val css = BookCss(stylesheets)
     private var elementId = 0L
@@ -21,6 +23,7 @@ internal class BookMarkupMapper(
     private val pendingAnchors = linkedSetOf("")
     private val seenAnchors = hashSetOf("")
     private val headings = mutableListOf<BookHeading>()
+    private val listNumbers = IdentityHashMap<Element, Int>()
     private val writer = ChunkWriter(section, sink)
 
     fun map(body: Element): List<BookHeading> {
@@ -55,6 +58,7 @@ internal class BookMarkupMapper(
         val isBlock = tag in BLOCKS || styles["display"] in BLOCK_DISPLAY
         if (isBlock) flushParagraph()
         val elementId = ++elementId
+        if (tag == "ol") assignListNumbers(node)
         val attributes = attributes(node)
         val headingLevel = tag.takeIf { it.length == 2 && it[0] == 'h' }?.get(1)?.digitToIntOrNull()
         for (anchor in listOf(node.id(), node.attr("xml:id"), node.attr("name").takeIf { tag == "a" }.orEmpty())) {
@@ -79,8 +83,11 @@ internal class BookMarkupMapper(
                 flushParagraph()
             }
             "img", "image", "svg" -> {
-                val href = node.attr("src").ifBlank { node.attr("href") }.ifBlank { node.attr("xlink:href") }
+                val referencedImage = if (tag == "svg") node.selectFirst("image") ?: node else node
+                val href = referencedImage.attr("src").ifBlank { referencedImage.attr("href") }
+                    .ifBlank { referencedImage.attr("xlink:href") }
                 val resourceKey = bookLink(section.resourceKey, href).target?.resourceKey?.takeIf { it in assets }
+                    ?: inlineSvgs[node]
                 val alt = node.attr("alt").ifBlank { node.attr("aria-label") }.ifBlank {
                     if (tag == "svg") node.selectFirst("title")?.text().orEmpty() else ""
                 }.take(1024)
@@ -143,7 +150,19 @@ internal class BookMarkupMapper(
         paragraph = null
     }
 
+    private fun assignListNumbers(list: Element) {
+        val items = list.children().filter { it.normalName() == "li" }
+        val step = if (list.hasAttr("reversed")) -1 else 1
+        var number = list.attr("start").toIntOrNull() ?: if (step < 0) items.size else 1
+        for (item in items) {
+            number = item.attr("value").toIntOrNull() ?: number
+            listNumbers[item] = number
+            number = (number.toLong() + step).coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+        }
+    }
+
     private fun attributes(element: Element): Map<String, String> = buildMap {
+        listNumbers[element]?.let { put("listNumber", it.toString()) }
         for (name in ATTRIBUTES) {
             element.attr(name).takeIf { it.isNotEmpty() }?.let { put(name, it.take(512)) }
         }

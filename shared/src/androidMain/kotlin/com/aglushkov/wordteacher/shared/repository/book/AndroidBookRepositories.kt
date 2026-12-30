@@ -25,6 +25,7 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
             }
         }),
         timeSource,
+        EpubDownloadDiscovery(fileSystem),
     )
 }
 

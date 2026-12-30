@@ -8,6 +8,7 @@ import com.aglushkov.wordteacher.shared.features.MainDecomposeComponentImpl
 import com.aglushkov.wordteacher.shared.features.add_article.di.DaggerAddArticleComposeComponent
 import com.aglushkov.wordteacher.shared.features.add_article.vm.AddArticleVM
 import com.aglushkov.wordteacher.shared.features.article.di.DaggerArticleComposeComponent
+import com.aglushkov.wordteacher.shared.features.book.BookReaderDecomposeComponent
 import com.aglushkov.wordteacher.shared.features.cardset.di.DaggerCardSetComponent
 import com.aglushkov.wordteacher.shared.features.cardset.vm.CardSetVM
 import com.aglushkov.wordteacher.shared.features.cardsets.di.DaggerCardSetsComponent
@@ -22,6 +23,7 @@ import com.aglushkov.wordteacher.shared.features.find_article.DaggerFindArticleC
 import com.aglushkov.wordteacher.shared.features.learning.vm.LearningVM
 import com.aglushkov.wordteacher.shared.features.learning_session_result.vm.LearningSessionResultVM
 import com.arkivanov.decompose.ComponentContext
+import com.arkivanov.decompose.childContext
 import dagger.Module
 import dagger.Provides
 
@@ -33,6 +35,18 @@ class MainComposeModule {
     ): (context: ComponentContext, configuration: MainDecomposeComponent.ChildConfiguration) -> Any =
         { context: ComponentContext, configuration: MainDecomposeComponent.ChildConfiguration ->
             when (configuration) {
+                is MainDecomposeComponent.ChildConfiguration.BookConfiguration -> {
+                    val definitions = DaggerDefinitionsComposeComponent.builder()
+                        .setComponentContext(context.childContext("bookDefinitions"))
+                        .setInitialState(DefinitionsVM.State())
+                        .settings(DefinitionsVM.Settings(supportDslHint = false))
+                        .setDeps(appComponent)
+                        .build()
+                        .definitionsDecomposeComponent()
+                    BookReaderDecomposeComponent(context, configuration.bookId, definitions,
+                        appComponent.bookRepository(), appComponent.dictRepository(),
+                        appComponent.nlpCore(), appComponent.timeSource(), appComponent.analytics())
+                }
                 is MainDecomposeComponent.ChildConfiguration.ArticleConfiguration ->
                     DaggerArticleComposeComponent.builder()
                         .setComponentContext(context)

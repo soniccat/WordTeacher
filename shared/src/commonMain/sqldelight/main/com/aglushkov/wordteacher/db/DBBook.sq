@@ -145,7 +145,10 @@ UPDATE DBBookSection SET label = ?, language = ?, stylesheetKeysJson = ?
 WHERE bookId = ? AND sectionId = ?;
 
 selectSections:
-SELECT * FROM DBBookSection WHERE bookId = ? ORDER BY orderIndex;
+SELECT DBBookSection.*,
+       (SELECT max(chunkIndex) FROM DBBookChunk
+        WHERE DBBookChunk.bookId = DBBookSection.bookId AND DBBookChunk.sectionId = DBBookSection.sectionId) AS lastChunkIndex
+FROM DBBookSection WHERE bookId = ? ORDER BY orderIndex;
 
 insertChunk:
 INSERT INTO DBBookChunk VALUES ?;

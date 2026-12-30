@@ -28,23 +28,32 @@ class BookImportRepository internal constructor(
     private val parsers: Map<BookFormat, BookParser>,
     private val urlLoader: BookUrlLoader,
     private val timeSource: TimeSource,
+    private val downloadDiscovery: BookDownloadDiscovery,
 ) {
     private val books = database.books
 
-    fun import(source: BookImportSource): Flow<Resource<Long>> = flow<Resource<Long>> {
+    fun import(source: BookImportSource): Flow<Resource<Long>> = runImport { progress ->
+        (importLocked(source, discoverDownloads = false, progress) as BookUrlImportResult.Imported).bookId
+    }
+
+    fun importSharedUrl(url: String): Flow<Resource<BookUrlImportResult>> = runImport { progress ->
+        importLocked(BookImportSource.Url(url), discoverDownloads = true, progress)
+    }
+
+    private fun <T> runImport(load: suspend (suspend (Float) -> Unit) -> T): Flow<Resource<T>> = flow<Resource<T>> {
         emit(Resource.Loading(progress = RESOURCE_UNDEFINED_PROGRESS))
         database.awaitBooks()
-        val id = files.mutationLock.withLock {
+        val result = files.mutationLock.withLock {
             reconcileLocked()
             var lastProgress = RESOURCE_UNDEFINED_PROGRESS
-            importLocked(source) { progress ->
+            load { progress ->
                 if (progress - lastProgress >= 0.01f) {
                     emit(Resource.Loading(progress = progress))
                     lastProgress = progress
                 }
             }
         }
-        emit(Resource.Loaded(id))
+        emit(Resource.Loaded(result))
     }.catch { error ->
         if (error is CancellationException || error !is Exception) throw error
         val reason = (error as? BookImportException)?.reason
@@ -69,7 +78,9 @@ class BookImportRepository internal constructor(
         files.removeOrphans(books.fileKeys().toSet())
     }
 
-    private suspend fun importLocked(source: BookImportSource, progress: suspend (Float) -> Unit): Long {
+    private suspend fun importLocked(
+        source: BookImportSource, discoverDownloads: Boolean, progress: suspend (Float) -> Unit,
+    ): BookUrlImportResult {
         val key = files.createStage()
         var pendingId: Long? = null
         try {
@@ -77,6 +88,7 @@ class BookImportRepository internal constructor(
             val fingerprint: String
             val sourceKind: BookSourceKind
             val sourceLabel: String?
+            var download: BookDownloadResponse? = null
             when (source) {
                 is BookImportSource.File -> {
                     sourceKind = BookSourceKind.FILE
@@ -95,16 +107,24 @@ class BookImportRepository internal constructor(
                     sourceKind = BookSourceKind.URL
                     sourceLabel = source.url
                     fingerprint = files.writeSource(path) { output ->
-                        urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
+                        download = urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
                     }
                 }
             }
             val duplicate = books.existingBook(fingerprint)
             if (duplicate != null) {
                 files.discardStage(key)
-                return duplicate
+                return BookUrlImportResult.Imported(duplicate)
             }
-            val format = detector.detect(path)
+            val format = try {
+                detector.detect(path)
+            } catch (error: BookImportException) {
+                val response = download
+                if (!discoverDownloads || response == null || error.reason != BookImportException.Reason.UNSUPPORTED_FORMAT) throw error
+                val links = downloadDiscovery.find(path, response.url, response.contentType) ?: throw error
+                files.discardStage(key)
+                return BookUrlImportResult.WebPage(links)
+            }
             val parser = parsers[format]
                 ?: throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, "Unsupported book format")
             val sink = DatabaseBookImportSink(
@@ -122,7 +142,7 @@ class BookImportRepository internal constructor(
             files.promote(key)
             val id = checkNotNull(pendingId)
             books.markReady(id, timeSource.timeInMilliseconds(), cover)
-            return id
+            return BookUrlImportResult.Imported(id)
         } catch (error: Throwable) {
             try {
                 files.delete(key)

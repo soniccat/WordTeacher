@@ -7,6 +7,7 @@ import com.aglushkov.wordteacher.shared.general.IdGenerator
 import com.aglushkov.wordteacher.shared.general.TimeSource
 import com.aglushkov.wordteacher.shared.general.settings.SettingStore
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
+import com.aglushkov.wordteacher.shared.repository.book.BookRepository
 import com.arkivanov.decompose.ComponentContext
 import dagger.Module
 import dagger.Provides
@@ -22,6 +23,7 @@ class ArticlesModule {
         timeSource: TimeSource,
         analytics: Analytics,
         settingStore: SettingStore,
+        bookRepository: BookRepository?,
     ) = ArticlesDecomposeComponent(
         componentContext,
         articlesRepository,
@@ -29,5 +31,6 @@ class ArticlesModule {
         timeSource,
         analytics,
         settingStore,
+        bookRepository,
     )
 }

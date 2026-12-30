@@ -16,24 +16,22 @@ fun HtmlString.toAnnotatedString(
     return buildAnnotatedString {
         append(text)
 
-        links.onEach { link ->
-//            addStyle(SpanStyle(color = linkColor), it.start, it.end)
-            addLink(
-                LinkAnnotation.Clickable(
-                    tag = HTML_STRING_TAG_LINK,
-                    styles = TextLinkStyles(
-                        style = SpanStyle(color = linkColor)
-                    ),
-                    linkInteractionListener = {
-                        onLinkClicked?.invoke(link.href)
-                    }
-                ),
-                link.start,
-                link.end
-            )
-//            addStringAnnotation(HTML_STRING_TAG_LINK, it.href, it.start, it.end)
+        for (link in links) {
+            addClickableText(HTML_STRING_TAG_LINK, link.start, link.end, SpanStyle(color = linkColor)) {
+                onLinkClicked?.invoke(link.href)
+            }
         }
     }
+}
+
+fun AnnotatedString.Builder.addClickableText(
+    tag: String,
+    start: Int,
+    end: Int,
+    style: SpanStyle,
+    onClick: () -> Unit,
+) {
+    addLink(LinkAnnotation.Clickable(tag, TextLinkStyles(style = style)) { onClick() }, start, end)
 }
 
 const val HTML_STRING_TAG_LINK = "link"

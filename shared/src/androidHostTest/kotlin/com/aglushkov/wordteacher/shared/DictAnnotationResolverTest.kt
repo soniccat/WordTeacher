@@ -2,6 +2,10 @@ package com.aglushkov.wordteacher.shared
 
 import com.aglushkov.wordteacher.shared.R
 import com.aglushkov.wordteacher.shared.features.article.vm.DictAnnotationResolver
+import com.aglushkov.wordteacher.shared.features.book.BookAnnotationProcessor
+import com.aglushkov.wordteacher.shared.model.BookBlock
+import com.aglushkov.wordteacher.shared.model.BookChunk
+import com.aglushkov.wordteacher.shared.model.BookStyle
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentenceProcessor
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +61,25 @@ class DictAnnotationResolverTest {
                 testDispatcher.scheduler.runCurrent()
             }
         }
+    }
+
+    @Test
+    fun bookPhraseSpansKeepCanonicalOffsetsAcrossChunks() = runBlocking {
+        val dict = createFakeDict(buildDictContent { addTerm("pick up", listOf("to lift")) })
+        val left = "😀. I picked "
+        val right = "up the parcel."
+        val first = BookChunk(1, 0, left, BookStyle(
+            listOf(BookBlock(0, left.length, "p", 2, continuesInNext = true)), emptyList(),
+        ))
+        val second = BookChunk(1, 1, right, BookStyle(
+            listOf(BookBlock(0, right.length, "p", 2, continuedFromPrevious = true)), emptyList(),
+        ))
+        val processor = BookAnnotationProcessor(nlpCore)
+        val leftMatch = processor.annotate(first, null, second, "en", listOf(dict)).single()
+        val rightMatch = processor.annotate(second, first, null, "en", listOf(dict)).single()
+        assertEquals("pick up", leftMatch.word)
+        assertEquals("picked ", left.substring(leftMatch.start, leftMatch.end))
+        assertEquals("up", right.substring(rightMatch.start, rightMatch.end))
     }
 
     @Test

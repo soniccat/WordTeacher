@@ -6,6 +6,7 @@ import com.aglushkov.wordteacher.shared.features.article.ArticleDecomposeCompone
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleRouter
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticlesRouter
+import com.aglushkov.wordteacher.shared.features.book.BookReaderDecomposeComponent
 import com.aglushkov.wordteacher.shared.features.cardset.CardSetDecomposeComponent
 import com.aglushkov.wordteacher.shared.features.cardset.vm.CardSetVM
 import com.aglushkov.wordteacher.shared.features.cardset_info.CardSetInfoDecomposeComponent
@@ -80,6 +81,7 @@ interface MainDecomposeComponent:
         val inner: Clearable?
     ): Clearable {
         data class Article(val vm: ArticleVM): Child(vm)
+        data class BookReader(val vm: BookReaderDecomposeComponent): Child(vm)
         data class CardSet(val vm: CardSetVM): Child(vm)
         data class CardSetInfo(val vm: CardSetInfoVM): Child(vm)
         data class CardSets(val vm: CardSetsVM): Child(vm)
@@ -103,6 +105,7 @@ interface MainDecomposeComponent:
     @Serializable
     sealed class ChildConfiguration {
         @Serializable data class CardSetInfoConfiguration(val state: CardSetInfoVM.State) : ChildConfiguration()
+        @Serializable data class BookConfiguration(val bookId: Long) : ChildConfiguration()
         @Serializable data class ArticleConfiguration(val state: ArticleVM.State) : ChildConfiguration()
         @Serializable data class CardSetConfiguration(val state: CardSetVM.State) : ChildConfiguration()
         @Serializable data class LearningConfiguration(val state: LearningVM.State) : ChildConfiguration()
@@ -167,6 +170,10 @@ class MainDecomposeComponentImpl(
         configuration: MainDecomposeComponent.ChildConfiguration,
         componentContext: ComponentContext
     ): MainDecomposeComponent.Child = when (configuration) {
+        is MainDecomposeComponent.ChildConfiguration.BookConfiguration ->
+            MainDecomposeComponent.Child.BookReader(
+                vm = childComponentFactory(componentContext, configuration) as BookReaderDecomposeComponent
+            )
         is MainDecomposeComponent.ChildConfiguration.ArticleConfiguration ->
             MainDecomposeComponent.Child.Article(
                 vm = childComponentFactory(componentContext, configuration) as ArticleDecomposeComponent
@@ -224,6 +231,13 @@ class MainDecomposeComponentImpl(
         is MainDecomposeComponent.ChildConfiguration.EmptyDialogConfiguration -> MainDecomposeComponent.Child.EmptyDialog
 
     }
+
+    override fun openBook(bookId: Long) =
+        navigation.pushChildConfigurationIfNotAtTop(
+            MainDecomposeComponent.ChildConfiguration.BookConfiguration(bookId)
+        )
+
+    override fun onReadingListError(text: StringResourceWrapper) = onError(text)
 
     override fun openArticle(state: ArticleVM.State) =
         navigation.pushChildConfigurationIfNotAtTop(

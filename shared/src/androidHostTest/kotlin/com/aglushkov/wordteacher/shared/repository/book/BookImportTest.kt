@@ -1,5 +1,9 @@
 package com.aglushkov.wordteacher.shared.repository.book
 
+import com.aglushkov.wordteacher.shared.features.book.BookReaderIndex
+import com.aglushkov.wordteacher.shared.features.book.BookChunkKey
+import com.aglushkov.wordteacher.shared.features.articles.vm.ReadingListItem
+import com.aglushkov.wordteacher.shared.features.articles.vm.mergeReadingList
 import com.aglushkov.wordteacher.shared.general.TimeSourceImpl
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.general.resource.isLoadedOrError
@@ -10,6 +14,7 @@ import com.aglushkov.wordteacher.shared.model.BookNavigationProvenance
 import com.aglushkov.wordteacher.shared.model.BookReadingProgress
 import com.aglushkov.wordteacher.shared.model.BookSourceKind
 import com.aglushkov.wordteacher.shared.model.BookTarget
+import com.aglushkov.wordteacher.shared.model.ShortArticle
 import com.aglushkov.wordteacher.shared.repository.db.AppDatabase
 import com.aglushkov.wordteacher.shared.repository.db.DatabaseDriverFactory
 import com.sun.net.httpserver.HttpServer
@@ -28,6 +33,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import kotlin.test.assertEquals
@@ -56,6 +62,12 @@ class BookImportTest {
         val target = BookTarget("OPS/Text/chapter one.xhtml", "middle")
         val locator = assertNotNull(repository.resolve(id, target))
         assertTrue(locator.chunkIndex > 0)
+        val readingOrder = BookReaderIndex(book.sections.filter { it.isLinear })
+        val targetIndex = assertNotNull(readingOrder.indexOf(BookChunkKey(locator.sectionId, locator.chunkIndex)))
+        assertEquals(locator.chunkIndex.toInt(), targetIndex)
+        assertEquals(locator.sectionId, readingOrder.keyAt(targetIndex)?.sectionId)
+        assertEquals(section.chunkCount.toInt(), readingOrder.size)
+        assertNull(readingOrder.indexOf(BookChunkKey(book.sections.last().id, 0)))
         val chunk = repository.loadChunks(id, locator.sectionId, locator.chunkIndex, 1).single()
         assertTrue(chunk.text.substring(locator.utf16Offset).startsWith("😀Important note"))
         val note = chunk.style.spans.single { it.link != null }
@@ -91,6 +103,17 @@ class BookImportTest {
         val summary = loaded(repository.summaries.first { it.isLoadedOrError() }).single()
         assertTrue(summary.isComplete)
         assertEquals(123L, summary.lastReadAt)
+        val ordered = mergeReadingList(listOf(
+            ShortArticle(id, "Same ID and date", summary.addedAt, null, false),
+            ShortArticle(id + 1, "Newer article", summary.addedAt + 1, null, false),
+        ), listOf(summary))
+        assertEquals(listOf("Newer article", "Same ID and date", summary.title), ordered.map {
+            when (it) {
+                is ReadingListItem.Article -> it.article.name
+                is ReadingListItem.Book -> it.book.title
+            }
+        })
+        assertEquals(listOf(id + 1, id, id), ordered.map { it.id })
 
         repository.delete(id)
         assertNull(repository.open(id))
@@ -126,6 +149,45 @@ class BookImportTest {
             assertEquals(BookNavigationProvenance.AUTHORED, item.provenance)
             assertNotNull(item.locator)
             assertEquals(id, loaded(repositories.imports.import(file(bytes)).last()))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun classifiesSharedPagesAndImportsAnExtensionlessEpubWithOneGet() = runBlocking<Unit> {
+        val (repositories, _) = setup()
+        val requests = AtomicInteger()
+        val bytes = epub()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/landing") { exchange ->
+            val html = """
+                <!doctype html><html><body>
+                    <a href="download?book=one" type="application/epub+zip">EPUB edition</a>
+                    <a href="preview.pdf">PDF preview</a>
+                    <a href="javascript:alert(1)" type="application/epub+zip">Invalid</a>
+                </body></html>
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "text/html")
+            exchange.sendResponseHeaders(200, html.size.toLong())
+            exchange.responseBody.use { it.write(html) }
+        }
+        server.createContext("/download") { exchange ->
+            requests.incrementAndGet()
+            exchange.responseHeaders.add("Content-Type", "application/octet-stream")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val root = "http://127.0.0.1:${server.address.port}"
+            val page = loaded(repositories.imports.importSharedUrl("$root/landing").last()) as BookUrlImportResult.WebPage
+            assertEquals(listOf(BookDownloadLink("$root/download?book=one", "EPUB edition")), page.downloads)
+            assertEquals(0, requests.get())
+            val result = loaded(repositories.imports.importSharedUrl(page.downloads.single().url).last())
+                as BookUrlImportResult.Imported
+            assertEquals(1, requests.get())
+            assertNotNull(repositories.books.open(result.bookId))
         } finally {
             server.stop(0)
         }

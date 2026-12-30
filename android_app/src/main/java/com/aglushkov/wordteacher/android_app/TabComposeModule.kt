@@ -53,6 +53,7 @@ class TabComposeModule {
                         .cardSetsDecomposeComponent()
                 is TabDecomposeComponent.ChildConfiguration.ArticlesConfiguration ->
                     DaggerArticlesComposeComponent.builder()
+                        .setBookRepository(appComponent.bookRepository())
                         .setComponentContext(context)
                         .setConfiguration(configuration)
                         .setDeps(appComponent)

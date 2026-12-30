@@ -27,6 +27,8 @@ class MainComposeModule {
     ): (context: ComponentContext, configuration: MainDecomposeComponent.ChildConfiguration) -> Any =
         { context: ComponentContext, configuration: MainDecomposeComponent.ChildConfiguration ->
             when (configuration) {
+                is MainDecomposeComponent.ChildConfiguration.BookConfiguration ->
+                    error("The EPUB reader is available on Android")
                 is MainDecomposeComponent.ChildConfiguration.ArticleConfiguration ->
                     DaggerArticleComposeComponent.builder()
                         .setComponentContext(context)

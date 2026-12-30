@@ -6,13 +6,16 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentLength
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import okio.BufferedSink
 
+internal data class BookDownloadResponse(val url: String, val contentType: String?)
+
 internal class BookUrlLoader(private val client: HttpClient) {
-    suspend fun load(url: String, output: BufferedSink, progress: suspend (Float?) -> Unit) {
+    suspend fun load(url: String, output: BufferedSink, progress: suspend (Float?) -> Unit): BookDownloadResponse {
         val parsed = try {
             Url(url)
         } catch (error: IllegalArgumentException) {
@@ -26,7 +29,7 @@ internal class BookUrlLoader(private val client: HttpClient) {
         }
 
         try {
-            client.prepareGet(parsed).execute { response ->
+            return client.prepareGet(parsed).execute { response ->
                 if (!response.status.isSuccess()) {
                     throw BookImportException(BookImportException.Reason.NETWORK,
                         "Book download returned HTTP ${response.status.value}")
@@ -47,6 +50,7 @@ internal class BookUrlLoader(private val client: HttpClient) {
                 if (expected != null && size != expected) {
                     throw BookImportException(BookImportException.Reason.NETWORK, "Incomplete book download")
                 }
+                BookDownloadResponse(response.call.request.url.toString(), response.contentType()?.toString())
             }
         } catch (error: CancellationException) {
             throw error

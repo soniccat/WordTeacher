@@ -53,6 +53,7 @@ data class BookSection(
     val isLinear: Boolean,
     val stylesheetAssetIds: List<String> = emptyList(),
     val mediaOverlayAssetId: String? = null,
+    val chunkCount: Long = 0,
 )
 
 data class BookChunk(
@@ -109,6 +110,7 @@ data class BookLink(
 @Serializable
 data class BookTarget(val resourceKey: String, val fragmentId: String = "")
 
+@Serializable
 data class BookLocator(val sectionId: Long, val chunkIndex: Long, val utf16Offset: Int = 0)
 
 enum class BookNavigationKind { TOC, LANDMARK, PAGE_LABEL }

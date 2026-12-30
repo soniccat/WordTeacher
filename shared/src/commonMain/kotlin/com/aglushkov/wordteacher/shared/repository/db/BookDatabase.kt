@@ -30,7 +30,8 @@ class BookDatabase internal constructor(private val db: MainDB) {
             row.language, row.publisher, row.identifier, row.description)
         val sections = queries.selectSections(id).executeAsList().map {
             BookSection(it.sectionId, it.orderIndex, it.label, it.resourceKey, it.language,
-                it.isLinear != 0L, json.decodeFromString(it.stylesheetKeysJson), it.mediaOverlayKey)
+                it.isLinear != 0L, json.decodeFromString(it.stylesheetKeysJson), it.mediaOverlayKey,
+                chunkCount = (it.lastChunkIndex ?: -1L) + 1L)
         }
         val navigation = queries.selectNavigation(id).executeAsList().map {
             BookNavigationEntry(

@@ -27,6 +27,7 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -38,6 +39,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.aglushkov.wordteacher.android_app.features.book.BookImage
+import com.aglushkov.wordteacher.android_app.features.book.BookImportDialog
+import com.aglushkov.wordteacher.android_app.features.book.BookReaderUI
+import com.aglushkov.wordteacher.android_app.features.book.bookImportViewModel
+import com.aglushkov.wordteacher.shared.repository.book.BookUrlImportResult
+import wordteacher.shared.generated.resources.library_title
 import com.aglushkov.wordteacher.android_app.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.android_app.di.AppComponent
 import com.aglushkov.wordteacher.android_app.di.AppComponentOwner
@@ -97,7 +104,6 @@ import wordteacher.shared.generated.resources.ic_field_search_24
 import wordteacher.shared.generated.resources.ic_learning
 import wordteacher.shared.generated.resources.ic_tab_article_24
 import wordteacher.shared.generated.resources.ic_tab_settings_24
-import wordteacher.shared.generated.resources.tab_articles
 import wordteacher.shared.generated.resources.tab_dashboard_24
 import wordteacher.shared.generated.resources.tab_definitions
 import wordteacher.shared.generated.resources.tab_learning
@@ -113,6 +119,10 @@ class MainActivity : AppCompatActivity(), Router {
     )
 
     private lateinit var mainDecomposeComponent: MainDecomposeComponent
+    private val bookImport by bookImportViewModel { appComponent().bookImportRepository() }
+    private val bookPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) bookImport.pick(uri)
+    }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -156,17 +166,26 @@ class MainActivity : AppCompatActivity(), Router {
     }
 
     private fun handleIntent() {
-        intent?.extras?.getLong(EXTRA_ARTICLE_ID, 0L).takeIf { it != 0L }?.let { articleId ->
-            mainDecomposeComponent.popToRoot()
-            (mainDecomposeComponent.childStack.value.active.instance as? MainDecomposeComponent.Child.Tabs)?.let { tabs ->
-                tabs.vm.openArticles()
-                mainDecomposeComponent.openArticle(
-                    ArticleVM.State(articleId)
-                )
+        val bookId = intent?.getLongExtra(EXTRA_BOOK_ID, 0L) ?: 0L
+        val articleId = intent?.getLongExtra(EXTRA_ARTICLE_ID, 0L) ?: 0L
+        intent?.removeExtra(EXTRA_BOOK_ID)
+        intent?.removeExtra(EXTRA_ARTICLE_ID)
+        when {
+            bookId != 0L -> openImportedBook(bookId)
+            articleId != 0L -> {
+                mainDecomposeComponent.popToRoot()
+                (mainDecomposeComponent.childStack.value.active.instance as? MainDecomposeComponent.Child.Tabs)
+                    ?.vm?.openArticles()
+                mainDecomposeComponent.openArticle(ArticleVM.State(articleId))
             }
-
         }
-        intent = null
+    }
+
+    private fun openImportedBook(bookId: Long) {
+        mainDecomposeComponent.popToRoot()
+        (mainDecomposeComponent.childStack.value.active.instance as? MainDecomposeComponent.Child.Tabs)
+            ?.vm?.openArticles()
+        mainDecomposeComponent.openBook(bookId)
     }
 
     private fun setupComposeLayout() {
@@ -195,6 +214,12 @@ class MainActivity : AppCompatActivity(), Router {
 
     @Composable
     private fun ComposeUI() {
+        val importState by bookImport.state.collectAsState()
+        LaunchedEffect(importState) {
+            val imported = importState.data() as? BookUrlImportResult.Imported ?: return@LaunchedEffect
+            openImportedBook(imported.bookId)
+            bookImport.clear()
+        }
         ComposeAppTheme(isDebug = appComponent().isDebug()) {
             Box(
                 modifier = Modifier
@@ -207,6 +232,7 @@ class MainActivity : AppCompatActivity(), Router {
                 ) {
                     mainUI()
                     dialogUI()
+                    BookImportDialog(importState, bookImport::clear, bookImport::retry)
                 }
 
                 SnackbarUI()
@@ -230,6 +256,16 @@ class MainActivity : AppCompatActivity(), Router {
             ) {
                 when (val instance = it.instance) {
                     is MainDecomposeComponent.Child.Tabs -> TabsUI(component = instance.vm)
+                    is MainDecomposeComponent.Child.BookReader -> {
+                        val reader = instance.vm
+                        reader.definitions.router = object : DefinitionsRouter {
+                            override fun openCardSets() = mainDecomposeComponent.openCardSets()
+                            override fun onLocalCardSetUpdated(cardSetId: Long) = mainDecomposeComponent.onCardSetUpdated(cardSetId)
+                            override fun onDefinitionsClosed() = reader.closeDefinition()
+                            override fun openDictConfigs() = mainDecomposeComponent.openDictConfigs()
+                        }
+                        BookReaderUI(reader, mainDecomposeComponent::back, appComponent().webLinkOpenerImpl()::open)
+                    }
                     is MainDecomposeComponent.Child.Article -> ArticleUI(
                         vm = instance.vm.apply {
                             router = mainDecomposeComponent
@@ -369,7 +405,14 @@ class MainActivity : AppCompatActivity(), Router {
                         vm = instance.vm.apply {
                             router = mainDecomposeComponent
                         },
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier.padding(innerPadding),
+                        onImportBook = {
+                            bookPicker.launch(arrayOf("application/epub+zip", "application/octet-stream", "application/zip", "*/*"))
+                        },
+                        bookCover = { book ->
+                            BookImage(book.coverAssetId, null, { id -> appComponent().bookRepository().asset(book.id, id) },
+                                modifier = Modifier.fillMaxSize(), bookId = book.id)
+                        },
                     )
                     is TabDecomposeComponent.Child.Settings -> SettingsUI(
                         vm = instance.vm.apply {
@@ -561,6 +604,10 @@ class MainActivity : AppCompatActivity(), Router {
 //        mainDecomposeComponent.openAddArticle()
 //    }
 
+    override fun openBook(bookId: Long) = mainDecomposeComponent.openBook(bookId)
+
+    override fun onReadingListError(text: StringResourceWrapper) = mainDecomposeComponent.onReadingListError(text)
+
     override fun openFindArticle() {
         mainDecomposeComponent.openFindArticle()
     }
@@ -578,8 +625,9 @@ sealed class ScreenTab(val name: StringResource, val iconRes: DrawableResource, 
     data object Dashboard : ScreenTab(Res.string.dashboard_title, Res.drawable.tab_dashboard_24, TabDecomposeComponent.ChildConfiguration.DashboardConfiguration::class.java)
     data object Definitions : ScreenTab(Res.string.tab_definitions, Res.drawable.ic_field_search_24, TabDecomposeComponent.ChildConfiguration.DefinitionConfiguration::class.java)
     data object CardSets : ScreenTab(Res.string.tab_learning, Res.drawable.ic_learning, TabDecomposeComponent.ChildConfiguration.CardSetsConfiguration::class.java)
-    data object Articles : ScreenTab(Res.string.tab_articles, Res.drawable.ic_tab_article_24, TabDecomposeComponent.ChildConfiguration.ArticlesConfiguration::class.java)
+    data object Articles : ScreenTab(Res.string.library_title, Res.drawable.ic_tab_article_24, TabDecomposeComponent.ChildConfiguration.ArticlesConfiguration::class.java)
     data object Settings : ScreenTab(Res.string.tab_settings, Res.drawable.ic_tab_settings_24, TabDecomposeComponent.ChildConfiguration.SettingsConfiguration::class.java)
 }
 
 const val EXTRA_ARTICLE_ID = "articleId"
+const val EXTRA_BOOK_ID = "bookId"

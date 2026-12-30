@@ -1,6 +1,5 @@
 package com.aglushkov.wordteacher.android_app.features.textaction
 
-import android.app.ComponentCaller
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
@@ -17,6 +16,8 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.material.*
 import androidx.compose.material.AppBarDefaults.TopAppBarElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,6 +25,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.android_app.EXTRA_ARTICLE_ID
+import com.aglushkov.wordteacher.android_app.EXTRA_BOOK_ID
+import com.aglushkov.wordteacher.android_app.features.book.SharedBookImportUI
+import com.aglushkov.wordteacher.android_app.features.book.bookImportViewModel
+import com.aglushkov.wordteacher.shared.repository.book.BookUrlImportResult
 import com.aglushkov.wordteacher.android_app.MainActivity
 import com.aglushkov.wordteacher.android_app.compose.ComposeAppTheme
 import com.aglushkov.wordteacher.android_app.features.textaction.di.DaggerTextActionComponent
@@ -58,6 +63,7 @@ import wordteacher.shared.generated.resources.tab_definitions
 
 class TextActionActivity: AppCompatActivity() {
     private lateinit var textActionDecomposeComponent: TextActionDecomposeComponent
+    private val bookImport by bookImportViewModel { (applicationContext as AppComponentOwner).appComponent.bookImportRepository() }
     private val bottomBarTabs = listOf(
         ScreenTab.Definitions,
         ScreenTab.AddArticle,
@@ -66,6 +72,7 @@ class TextActionActivity: AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        bookImport.newShare()
         setIntent(intent)
         recreate()
     }
@@ -90,13 +97,9 @@ class TextActionActivity: AppCompatActivity() {
         // TODO: move this login into VM layer
         // try parse using WEB_URL
         val matcher = Patterns.WEB_URL.matcher(intentString)
-        if (matcher.find()) {
-            try {
-                urlString = URL(
-                    intentString.subSequence(matcher.start(), matcher.end()).toString()
-                ).toString()
-            } catch (e: Throwable) {
-            }
+        while (urlString == null && matcher.find()) {
+            val candidate = intentString.subSequence(matcher.start(), matcher.end()).toString()
+            urlString = runCatching { URL(candidate).toString() }.getOrNull()
         }
 
         // try parse the whole string
@@ -135,7 +138,13 @@ class TextActionActivity: AppCompatActivity() {
             }
         }
 
-        if (urlString != null || text?.length?.let { it >= 100 } == true) {
+        val sharedBookUrl = urlString?.takeIf {
+            intent.action == Intent.ACTION_SEND &&
+                (it.startsWith("https://", ignoreCase = true) || it.startsWith("http://", ignoreCase = true))
+        }
+        if (sharedBookUrl != null) {
+            bookImport.checkSharedUrl(sharedBookUrl)
+        } else if (urlString != null || text?.length?.let { it >= 100 } == true) {
             val resultUrl = urlString ?: text?.toString().orEmpty()
             textActionDecomposeComponent.setMode(TextActionDecomposeComponent.Mode.OnlyArticleTab(resultUrl))
         } else {
@@ -144,13 +153,32 @@ class TextActionActivity: AppCompatActivity() {
 
         setContent {
             BindSnackbarEventHolder(textActionDecomposeComponent) {
-                ComposeUI()
+                ComposeUI(sharedBookUrl)
             }
         }
     }
 
     @Composable
-    private fun ComposeUI() {
+    private fun ComposeUI(sharedBookUrl: String?) {
+        val showArticle by bookImport.showArticle.collectAsState()
+        val importState by bookImport.state.collectAsState()
+        LaunchedEffect(sharedBookUrl, showArticle) {
+            if (showArticle && sharedBookUrl != null) {
+                textActionDecomposeComponent.setMode(TextActionDecomposeComponent.Mode.OnlyArticleTab(sharedBookUrl))
+            }
+        }
+        if (sharedBookUrl != null && !showArticle) {
+            LaunchedEffect(importState) {
+                when (val result = importState.data()) {
+                    is BookUrlImportResult.Imported -> {
+                        bookImport.clear()
+                        openBook(result.bookId)
+                    }
+                    is BookUrlImportResult.WebPage -> if (result.downloads.isEmpty()) bookImport.addArticle()
+                    null -> Unit
+                }
+            }
+        }
         ComposeAppTheme {
             Box(
                 modifier = Modifier
@@ -161,7 +189,14 @@ class TextActionActivity: AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colors.background
                 ) {
-                    MainUI()
+                    if (sharedBookUrl != null && !showArticle) {
+                        SharedBookImportUI(importState, bookImport::addArticle, bookImport::retry, bookImport::download) {
+                            bookImport.clear()
+                            finish()
+                        }
+                    } else {
+                        MainUI()
+                    }
                 }
 
                 SnackbarUI()
@@ -284,6 +319,11 @@ class TextActionActivity: AppCompatActivity() {
                 )
             }
         }
+    }
+
+    private fun openBook(id: Long) {
+        startActivity(Intent(this, MainActivity::class.java).putExtra(EXTRA_BOOK_ID, id))
+        finish()
     }
 
     private fun openArticle(id: Long) {
