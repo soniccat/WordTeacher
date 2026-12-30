@@ -230,11 +230,9 @@ fun CardSetInfoFieldsUI(
                     color = MaterialTheme.colors.secondary
                 )
                 if (link.canImport) {
-                    DownloadForOfflineButton(
-                        modifier = Modifier.clickable {
-                            vm.onImportArticleClicked(linkString)
-                        }
-                    )
+                    DownloadForOfflineButton {
+                        vm.onImportArticleClicked(linkString)
+                    }
 //                    Icon(
 //                        painterResource(MR.drawable.download_for_offline),
 //                        null,

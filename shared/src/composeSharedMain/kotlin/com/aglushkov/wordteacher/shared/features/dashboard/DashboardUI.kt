@@ -204,11 +204,9 @@ fun dashboardItem(
                 }
                     ,
             trailing = {
-                DownloadForOfflineButton(
-                    modifier = Modifier.clickable {
-                        vm.onAddHeadlineClicked(item)
-                    }
-                )
+                DownloadForOfflineButton {
+                    vm.onAddHeadlineClicked(item)
+                }
             },
             title = item.title,
             subtitle = item.description?.toAnnotatedString(

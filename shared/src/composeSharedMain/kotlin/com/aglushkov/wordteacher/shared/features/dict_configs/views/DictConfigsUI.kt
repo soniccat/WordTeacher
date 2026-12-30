@@ -170,14 +170,12 @@ private fun showDictConfigsItem(
         }
     }
     is RemoteDictViewItem -> {
+        val onDownload = { vm.onRemoteDictStartLoadingClicked(item) }
         CustomListItem(
             modifier = Modifier.clickable(
                 enabled = !item.isLoading() && !item.isImporting(),
-            ) {
-                if (!item.isLoading()) {
-                    vm.onRemoteDictStartLoadingClicked(item)
-                }
-            },
+                onClick = onDownload,
+            ),
             trailing = {
                 Row {
                     Text(
@@ -207,7 +205,7 @@ private fun showDictConfigsItem(
                             )
                         }
                     } else {
-                        DownloadForOfflineButton()
+                        DownloadForOfflineButton(onClick = onDownload)
                     }
                 }
             },
