@@ -1,5 +1,7 @@
 package com.aglushkov.wordteacher.android_app.di
 
+import androidx.compose.ui.graphics.ImageBitmap
+import com.aglushkov.wordteacher.shared.repository.article.ArticleMediaLoader
 import com.aglushkov.wordteacher.android_app.GApp
 import com.aglushkov.wordteacher.android_app.features.learning.di.LearningDependencies
 import com.aglushkov.wordteacher.android_app.features.learning_session_result.di.LearningSessionResultDependencies
@@ -75,6 +77,8 @@ interface AppComponent:
     CardSetJsonImportDependencies,
     SettingsDependencies,
     FindArticleDependencies {
+    fun articleMediaLoader(): ArticleMediaLoader<ImageBitmap>
+
 
     fun bookRepository(): BookRepository
     fun bookImportRepository(): BookImportRepository

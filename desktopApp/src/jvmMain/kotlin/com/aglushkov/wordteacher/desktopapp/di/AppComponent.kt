@@ -1,5 +1,7 @@
 package com.aglushkov.wordteacher.desktopapp.di
 
+import androidx.compose.ui.graphics.ImageBitmap
+import com.aglushkov.wordteacher.shared.repository.article.ArticleMediaLoader
 import com.aglushkov.wordteacher.desktopapp.TabComposeComponentDependencies
 import com.aglushkov.wordteacher.desktopapp.general.RouterResolver
 import com.aglushkov.wordteacher.shared.di.AppComp
@@ -39,6 +41,8 @@ interface AppComponent:
     WebAuthDependencies,
     CardSetJsonImportDependencies
 {
+    fun articleMediaLoader(): ArticleMediaLoader<ImageBitmap>
+
     fun cookieStorage(): CookiesStorage
     fun serviceRepository(): ServiceRepository
     fun wordTeacherWordServiceFactory(): WordTeacherWordServiceFactory

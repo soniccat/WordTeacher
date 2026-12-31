@@ -24,5 +24,6 @@ interface TextActionComponent {
     data class Config(
         val text: String,
         val url: String?,
+        val html: String? = null,
     )
 }

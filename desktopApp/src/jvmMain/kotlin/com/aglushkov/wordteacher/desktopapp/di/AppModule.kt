@@ -34,6 +34,7 @@ import com.aglushkov.wordteacher.shared.general.crypto.SecureCodec
 import com.aglushkov.wordteacher.shared.general.oauth2.OAuth2Service
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.repository.article.ArticleParserRepository
+import com.aglushkov.wordteacher.shared.repository.article.createArticleMediaLoader
 import com.aglushkov.wordteacher.shared.repository.db.AppDatabase
 import com.aglushkov.wordteacher.shared.repository.db.DatabaseDriverFactory
 import com.aglushkov.wordteacher.shared.repository.db.FREQUENCY_DB_NAME
@@ -65,6 +66,11 @@ class AppModule {
     @AppComp
     @Provides
     fun platform(): String = "desktop"
+
+    @AppComp
+    @Provides
+    fun articleMediaLoader(@BasePath basePath: Path, fileSystem: FileSystem) =
+        createArticleMediaLoader(fileSystem, basePath / "cache" / "article-images")
 
     @BasePath
     @AppComp

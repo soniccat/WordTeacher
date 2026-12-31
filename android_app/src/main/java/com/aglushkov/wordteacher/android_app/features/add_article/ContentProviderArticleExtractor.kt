@@ -14,9 +14,9 @@ fun ContentProviderRepository.toArticleContentExtractor(): ArticleContentExtract
                 false
             }
         },
-        transformer = { content ->
+        transformer = { draft ->
             ArticleContent(
-                text = content
+                draft = draft
             )
         }
     )

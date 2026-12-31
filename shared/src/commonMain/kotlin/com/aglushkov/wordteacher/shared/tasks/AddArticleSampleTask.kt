@@ -1,7 +1,7 @@
 package com.aglushkov.wordteacher.shared.tasks
 
 import com.aglushkov.wordteacher.shared.general.settings.SettingStore
-import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
+import com.aglushkov.wordteacher.shared.general.article_parser.ArticleDraft
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collect
@@ -26,7 +26,7 @@ class AddArticleSampleTask(
         val article = articleProvider()
         articlesRepository.createArticle(
             article.title,
-            article.text,
+            ArticleDraft.sample(article.text),
             article.link,
         ).collect()
 

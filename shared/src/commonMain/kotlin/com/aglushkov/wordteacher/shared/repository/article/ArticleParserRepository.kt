@@ -4,29 +4,44 @@ import com.aglushkov.wordteacher.shared.general.article_parser.ArticleParser
 import com.aglushkov.wordteacher.shared.general.article_parser.ParsedArticle
 import com.aglushkov.wordteacher.shared.general.resource.SimpleResourceRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.request.get
-import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.readBytes
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.charset
+import io.ktor.http.contentLength
+import io.ktor.http.isSuccess
+import io.ktor.utils.io.charsets.Charsets
+import io.ktor.utils.io.core.String
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.io.readByteArray
 
-class ArticleParserRepository: SimpleResourceRepository<ParsedArticle, String>() {
-    private val parser = ArticleParser()
-    private val httpClient = HttpClient {
+class ArticleParserRepository(
+    private val httpClient: HttpClient = HttpClient {
         install(HttpTimeout) {
-            requestTimeoutMillis = 10000  // Total time for an entire HTTP call (5s)
-            connectTimeoutMillis = 5000   // Time to establish a connection (5s)
-            socketTimeoutMillis = 5000    // Max time of inactivity between data packets (5s)
+            requestTimeoutMillis = 10_000
+            connectTimeoutMillis = 5_000
+            socketTimeoutMillis = 5_000
         }
-    }
+    },
+) : SimpleResourceRepository<ParsedArticle, String>() {
+    private val parser = ArticleParser()
 
     override suspend fun loadInternal(arg: String): ParsedArticle {
-        val res: HttpResponse = httpClient.get(arg)
-        val responseString: String = res.body()
-        return parser.parse(responseString)
+        val (html, finalUrl) = httpClient.prepareGet(arg).execute { response ->
+            check(response.status.isSuccess()) { "Article download returned HTTP ${response.status.value}" }
+            require((response.contentLength() ?: 0L) <= MAX_PAGE_BYTES) { "Article HTML is too large" }
+            val bytes = response.bodyAsChannel().readRemaining(MAX_PAGE_BYTES + 1).readByteArray()
+            require(bytes.size <= MAX_PAGE_BYTES) { "Article HTML is too large" }
+            String(bytes, charset = response.charset() ?: Charsets.UTF_8) to response.call.request.url.toString()
+        }
+        return withContext(Dispatchers.Default) {
+            val context = currentCoroutineContext()
+            parser.parse(html, finalUrl, context::ensureActive)
+        }
     }
 
     suspend fun requestLargerArticle() {
@@ -45,3 +60,5 @@ class ArticleParserRepository: SimpleResourceRepository<ParsedArticle, String>()
         stateFlow.value = stateFlow.value.bumpVersion().toLoaded(parsedArticle)
     }
 }
+
+private const val MAX_PAGE_BYTES = 16L * 1024 * 1024

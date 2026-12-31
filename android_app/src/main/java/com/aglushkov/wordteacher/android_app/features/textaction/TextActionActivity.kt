@@ -80,48 +80,27 @@ class TextActionActivity: AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        var intentString = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT) // from action.PROCESS_TEXT
-            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT) // from action.ACTION_SEND
-        ?: intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.toString() ?: ""
-//        val newLineIndex = intentString.indexOf('\n')
-//        if (newLineIndex != -1) {
-//            intentString = intentString.substring(0, newLineIndex)
-//        }
-        if (intentString.isNotEmpty() && intentString.first() == '"' && intentString.last() == '"'){
-            intentString = intentString.substring(1, intentString.length-1)
-        }
-
-        var text: CharSequence? = null
-        var urlString: String? = null
-
-        // TODO: move this login into VM layer
-        // try parse using WEB_URL
-        val matcher = Patterns.WEB_URL.matcher(intentString)
-        while (urlString == null && matcher.find()) {
-            val candidate = intentString.subSequence(matcher.start(), matcher.end()).toString()
-            urlString = runCatching { URL(candidate).toString() }.getOrNull()
-        }
-
-        // try parse the whole string
-        if (urlString == null) {
-            try {
-                val scheme = Uri.parse(intentString.toString()).scheme
-                if (
-                    listOf(
-                        ContentResolver.SCHEME_CONTENT,
-                        ContentResolver.SCHEME_FILE,
-                        ContentResolver.SCHEME_ANDROID_RESOURCE
-                    ).contains(scheme)
-                ) {
-                    urlString = intentString.toString()
-                }
-            } catch (e: Throwable) {
+        val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)
+        val stream = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        val explicitHtml = intent.getStringExtra(Intent.EXTRA_HTML_TEXT)
+            ?: sharedText?.toString()?.takeIf { intent.type == "text/html" || intent.type == "application/xhtml+xml" }
+        val intentString = sharedText?.toString() ?: stream?.toString().orEmpty()
+        val candidate = intentString.trim().removeSurrounding("\"")
+        val urlString = if (explicitHtml != null) {
+            null
+        } else if (Patterns.WEB_URL.matcher(candidate).matches()) {
+            runCatching { URL(candidate).toString() }.getOrNull()
+        } else {
+            candidate.takeIf {
+                Uri.parse(it).scheme in setOf(
+                    ContentResolver.SCHEME_CONTENT,
+                    ContentResolver.SCHEME_FILE,
+                    ContentResolver.SCHEME_ANDROID_RESOURCE,
+                )
             }
         }
-
-        if (urlString == null) {
-            text = intentString
-        }
+        val text = intentString.takeIf { urlString == null }
 
         val context = defaultComponentContext()
         val deps = (applicationContext as AppComponentOwner).appComponent
@@ -129,7 +108,7 @@ class TextActionActivity: AppCompatActivity() {
         textActionDecomposeComponent = DaggerTextActionComponent.builder()
             .setAppComponent(deps)
             .setComponentContext(context)
-            .setConfig(TextActionComponent.Config(text?.toString() ?: "", urlString))
+            .setConfig(TextActionComponent.Config(text.orEmpty(), urlString, explicitHtml))
             .build()
             .textActionDecomposeComponent()
         textActionDecomposeComponent.router = object : TextActionDecomposeComponentRouter {
@@ -144,8 +123,8 @@ class TextActionActivity: AppCompatActivity() {
         }
         if (sharedBookUrl != null) {
             bookImport.checkSharedUrl(sharedBookUrl)
-        } else if (urlString != null || text?.length?.let { it >= 100 } == true) {
-            val resultUrl = urlString ?: text?.toString().orEmpty()
+        } else if (explicitHtml != null || urlString != null || text?.length?.let { it >= 100 } == true) {
+            val resultUrl = urlString ?: text.orEmpty()
             textActionDecomposeComponent.setMode(TextActionDecomposeComponent.Mode.OnlyArticleTab(resultUrl))
         } else {
             textActionDecomposeComponent.setMode(TextActionDecomposeComponent.Mode.OnlyDefinitionTab)

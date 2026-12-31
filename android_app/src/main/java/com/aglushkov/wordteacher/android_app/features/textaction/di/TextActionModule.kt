@@ -39,7 +39,7 @@ class TextActionModule {
                     DaggerAddArticleComposeComponent.builder()
                         .setComponentContext(context)
                         .setConfiguration(
-                            AddArticleVM.State(text = config.text, uri = config.url)
+                            AddArticleVM.State(text = config.text, uri = config.url, html = config.html)
                         )
                         .setDeps(appComponent)
                         .build()

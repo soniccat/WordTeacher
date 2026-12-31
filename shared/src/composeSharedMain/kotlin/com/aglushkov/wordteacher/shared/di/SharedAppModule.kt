@@ -186,9 +186,8 @@ class SharedAppModule {
         processor: NLPSentenceProcessor,
         @ArticleSettingStore settings: Lazy<SettingStore>,
         timeSource: TimeSource,
-        @IsDebug isDebug: Boolean,
     ): ArticlesRepository {
-        return ArticlesRepository(database, nlpCore, processor, { settings.get() }, timeSource, isDebug)
+        return ArticlesRepository(database, nlpCore, processor, { settings.get() }, timeSource)
     }
 
     @AppComp

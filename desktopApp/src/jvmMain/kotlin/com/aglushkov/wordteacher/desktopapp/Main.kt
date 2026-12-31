@@ -156,6 +156,7 @@ private fun mainUI() {
             when (val instance = it.instance) {
                 is MainDecomposeComponent.Child.Tabs -> TabsUI(component = instance.vm)
                 is MainDecomposeComponent.Child.Article -> ArticleUI(
+                    mediaLoader = appComponent.articleMediaLoader(),
                     vm = instance.vm.apply {
                         router = mainDecomposeComponent
                         definitionsVM.router = mainDecomposeComponent

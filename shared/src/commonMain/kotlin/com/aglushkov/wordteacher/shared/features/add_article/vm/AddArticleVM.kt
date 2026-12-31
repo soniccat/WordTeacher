@@ -1,12 +1,13 @@
 package com.aglushkov.wordteacher.shared.features.add_article.vm
 
-import androidx.datastore.preferences.core.Preferences
 import com.aglushkov.wordteacher.shared.analytics.AnalyticEvent
 import com.aglushkov.wordteacher.shared.analytics.Analytics
 import com.aglushkov.wordteacher.shared.events.*
-import org.jetbrains.compose.resources.StringResource
 import com.aglushkov.wordteacher.shared.general.*
+import com.aglushkov.wordteacher.shared.general.article_parser.ArticleDraft
+import com.aglushkov.wordteacher.shared.general.article_parser.ArticleParser
 import com.aglushkov.wordteacher.shared.general.extensions.updateLoadedData
+import com.aglushkov.wordteacher.shared.general.resource.loadResource
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
 import com.aglushkov.wordteacher.shared.general.resource.isError
@@ -15,18 +16,18 @@ import com.aglushkov.wordteacher.shared.general.resource.onData
 import com.aglushkov.wordteacher.shared.general.resource.onError
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.settings.SettingStore
-import com.aglushkov.wordteacher.shared.general.settings.hintName
 import com.aglushkov.wordteacher.shared.general.settings.isHintClosed
 import com.aglushkov.wordteacher.shared.general.settings.setHintClosed
 import com.aglushkov.wordteacher.shared.model.Article
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
 import com.aglushkov.wordteacher.shared.repository.cardset.CardSetsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -63,18 +64,22 @@ interface AddArticleVM: Clearable {
         val text: String? = null,
         val uri: String? = null,
         val needToCreateSet: Boolean = true,
-        val showNeedToCreateCardSet: Boolean = true
+        val showNeedToCreateCardSet: Boolean = true,
+        val draft: ArticleDraft? = null,
+        val html: String? = null,
     )
 
     data class UIState(
         val title: String,
         val titleError: StringResourceWrapper?,
-        val text: String,
+        val draft: ArticleDraft,
         val needToCreateSet: Boolean,
         val showNeedToCreateCardSet: Boolean = true,
         val contentUri: String? = null,
         val canShowHint: Boolean = false
     ) {
+        val text: String get() = draft.text
+
         val visibleHintType: HintType?
             get() {
                 return if (canShowHint && title.isEmpty() && text.isEmpty()) {
@@ -96,14 +101,14 @@ open class AddArticleVMImpl(
 
     override var router: AddArticleRouter? = null
 
-    private var state = restoredState
+    private val state = restoredState
     override val uiStateFlow = MutableStateFlow<Resource<AddArticleVM.UIState>>(Resource.Uninitialized())
     override val addingStateFlow = MutableStateFlow<Resource<Article>>(Resource.Uninitialized())
 
     init {
         load()
         viewModelScope.launch {
-            settingStore.prefs.collect { prefs ->
+            settingStore.prefs.collect {
                 uiStateFlow.update {
                     it.mapLoadedData {
                         it.copy(
@@ -119,15 +124,27 @@ open class AddArticleVMImpl(
         val dataFromState = AddArticleVM.UIState(
             title = state.title.orEmpty(),
             titleError = null,
-            text = state.text.orEmpty(),
+            draft = state.draft ?: ArticleDraft(state.text.orEmpty()),
             needToCreateSet = state.needToCreateSet,
             showNeedToCreateCardSet = state.showNeedToCreateCardSet,
+            contentUri = state.uri,
             canShowHint = !settingStore.isHintClosed(HintType.AddArticle),
         )
-        state.uri?.let { uri ->
-            extractContent(uri, dataFromState)
-        } ?: run {
-            uiStateFlow.update { it.toLoaded(dataFromState) }
+        val html = state.html
+        val uri = state.uri
+        when {
+            state.draft != null -> uiStateFlow.update { it.toLoaded(dataFromState) }
+            html != null -> viewModelScope.launch {
+                loadResource(loader = {
+                    withContext(Dispatchers.Default) {
+                        val context = currentCoroutineContext()
+                        val draft = ArticleParser().parseFragment(html, checkCancelled = context::ensureActive)
+                        dataFromState.copy(draft = draft)
+                    }
+                }).collect(uiStateFlow)
+            }
+            uri != null && state.text.isNullOrEmpty() -> extractContent(uri, dataFromState)
+            else -> uiStateFlow.update { it.toLoaded(dataFromState) }
         }
     }
 
@@ -136,33 +153,29 @@ open class AddArticleVMImpl(
     }
 
     override fun createState(): AddArticleVM.State {
-        val data = uiStateFlow.value.data()
+        val data = uiStateFlow.value.data() ?: return state
         return state.copy(
-            title = data?.title
+            title = data.title,
+            text = null,
+            draft = data.draft,
+            html = null,
+            needToCreateSet = data.needToCreateSet,
         )
     }
 
     private fun extractContent(uri: String, dataFromState: AddArticleVM.UIState) {
         viewModelScope.launch {
             uiStateFlow.update { it.toLoading() }
-            var res: Resource<ArticleContent> = Resource.Uninitialized()
-            for (extractor in contentExtractors) {
-                if (extractor.canExtract(uri)) {
-                    extractor.extract(uri).collect { res = it }
-                }
+            val extractor = contentExtractors.firstOrNull { it.canExtract(uri) } ?: run {
+                uiStateFlow.update { it.toLoaded(dataFromState) }
+                return@launch
             }
-
-            uiStateFlow.update { uiStateRes ->
-                res.map { articleContent ->
-                    if (!res.isError()) {
-                        dataFromState.copy(
-                            title = articleContent?.title.orEmpty(),
-                            text = articleContent?.text.orEmpty(),
-                            contentUri = uri
-                        )
-                    } else {
-                        null
-                    }
+            extractor.extract(uri).collect { result ->
+                uiStateFlow.value = result.mapLoadedData {
+                    dataFromState.copy(
+                        title = state.title ?: it.title.orEmpty(),
+                        draft = it.draft,
+                    )
                 }
             }
         }
@@ -178,7 +191,7 @@ open class AddArticleVMImpl(
     }
 
     override fun onTextChanged(text: String) {
-        uiStateFlow.updateLoadedData { it.copy(text = text) }
+        uiStateFlow.updateLoadedData { it.copy(draft = it.draft.withText(text)) }
     }
 
     override fun onCancelPressed() = viewModelScope.launch {
@@ -208,7 +221,7 @@ open class AddArticleVMImpl(
                         createCardSet(data.contentUri)
                     }
 
-                    articlesRepository.createArticle(data.title, data.text, data.contentUri).collect(addingStateFlow)
+                    articlesRepository.createArticle(data.title, data.draft, data.contentUri).collect(addingStateFlow)
 
                     addingStateFlow.value.onData { article ->
                         analytics.send(

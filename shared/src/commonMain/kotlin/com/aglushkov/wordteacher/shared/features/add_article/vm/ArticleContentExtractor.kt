@@ -1,16 +1,16 @@
 package com.aglushkov.wordteacher.shared.features.add_article.vm
 
+import com.aglushkov.wordteacher.shared.general.article_parser.ArticleDraft
+import com.aglushkov.wordteacher.shared.general.article_parser.articleHttpUrl
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.general.resource.ResourceRepository
 import com.aglushkov.wordteacher.shared.repository.article.ArticleParserRepository
-import io.ktor.http.URLProtocol
-import io.ktor.http.Url
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 data class ArticleContent(
-    var title: String? = null,
-    var text: String? = null,
+    val title: String? = null,
+    val draft: ArticleDraft = ArticleDraft(""),
 )
 
 interface ArticleContentExtractor {
@@ -37,18 +37,11 @@ fun <T> ResourceRepository<T, String>.toArticleContentExtractor(
 
 fun ArticleParserRepository.toArticleContentExtractor(): ArticleContentExtractor {
     return this.toArticleContentExtractor(
-        canExtract = {
-            try {
-                val protocol = Url(it).protocol
-                protocol == URLProtocol.HTTP || protocol == URLProtocol.HTTPS
-            } catch (t: Exception) {
-                false
-            }
-        },
+        canExtract = { articleHttpUrl(it) != null },
         transformer = { article ->
             ArticleContent(
                 title = article.title,
-                text = article.text
+                draft = article.draft
             )
         }
     )

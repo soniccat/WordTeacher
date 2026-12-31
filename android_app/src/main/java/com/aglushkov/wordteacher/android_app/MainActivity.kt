@@ -267,6 +267,7 @@ class MainActivity : AppCompatActivity(), Router {
                         BookReaderUI(reader, mainDecomposeComponent::back, appComponent().webLinkOpenerImpl()::open)
                     }
                     is MainDecomposeComponent.Child.Article -> ArticleUI(
+                        mediaLoader = appComponent().articleMediaLoader(),
                         vm = instance.vm.apply {
                             router = mainDecomposeComponent
                             definitionsVM.router = object : DefinitionsRouter {

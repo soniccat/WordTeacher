@@ -25,14 +25,12 @@ import com.aglushkov.wordteacher.shared.general.settings.serializable
 import com.aglushkov.wordteacher.shared.general.settings.setHintClosed
 import com.aglushkov.wordteacher.shared.general.settings.setSerializable
 import com.aglushkov.wordteacher.shared.model.Article
-import com.aglushkov.wordteacher.shared.model.ArticleStyle
 import com.aglushkov.wordteacher.shared.model.Card
 import com.aglushkov.wordteacher.shared.model.WordTeacherWord
 import com.aglushkov.wordteacher.shared.model.nlp.ChunkType
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentence
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentenceSlice
 import com.aglushkov.wordteacher.shared.model.nlp.PhraseSpan
-import com.aglushkov.wordteacher.shared.model.nlp.split
 import com.aglushkov.wordteacher.shared.model.nlp.toPartOfSpeech
 import com.aglushkov.wordteacher.shared.repository.article.ArticleRepository
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
@@ -289,55 +287,12 @@ open class ArticleVMImpl(
                     resultList.add(HintViewItem(HintType.Article))
                 }
 
-                resultList.addAll(makeParagraphs(article, annotations))
+                resultList.addAll(article.data.readerItems(annotations))
                 generateIds(resultList)
                 resultList
             }
             else -> emptyList()
         }
-    }
-
-    private fun makeParagraphs(
-        article: Resource.Loaded<Article>,
-        annotations: List<List<ArticleAnnotation>>
-    ): MutableList<BaseViewItem<*>> {
-        val paragraphList = mutableListOf<BaseViewItem<*>>()
-        var isLastHeader = false
-
-        article.data.style.paragraphs.onEach { paragraph ->
-            val sentences = article.data.sentences.split(paragraph)
-            val styles = ArticleStyle(
-                headers = article.data.style.headers
-                    .filter { style ->
-                        paragraph.start <= style.sentenceIndex && paragraph.end >= style.sentenceIndex
-                    }.map {
-                        it.copy(sentenceIndex = it.sentenceIndex - paragraph.start)
-                    }
-            )
-            val isHeader = sentences.size == 1 &&
-                    styles.headers.size == 1 &&
-                    styles.headers[0].start == 0 &&
-                    styles.headers[0].end == sentences[0].text.length
-
-            paragraphList.add(
-                ParagraphViewItem(
-                    paragraphId = 0L,
-                    sentences = sentences,
-                    annotations = if (annotations.isNotEmpty()) {
-                        annotations.split(paragraph)
-                    } else {
-                        emptyList()
-                    },
-                    styles = styles,
-                    isHeader = isHeader,
-                    isBelowHeader = isLastHeader,
-                )
-            )
-
-            isLastHeader = isHeader
-        }
-
-        return paragraphList
     }
 
     private fun generateIds(items: MutableList<BaseViewItem<*>>) {
@@ -372,7 +327,7 @@ open class ArticleVMImpl(
 
         // get the direct word below
         val slice = sentence.sliceFromTextIndex(offset, true)
-        if (slice != null && slice.tokenSpan.length > 1 && annotations.value.isNotEmpty()) {
+        if (slice != null) {
             showDefinition(null, sentence, slice, source = ArticleVM.Companion.DefinitionSource.LongPress.value)
         }
     }

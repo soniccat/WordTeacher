@@ -42,6 +42,7 @@ import com.aglushkov.wordteacher.shared.general.okio.writeTo
 import com.aglushkov.wordteacher.shared.general.settings.SettingStore
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.repository.article.ArticleParserRepository
+import com.aglushkov.wordteacher.shared.repository.article.createArticleMediaLoader
 import com.aglushkov.wordteacher.shared.repository.article.ArticlesRepository
 import com.aglushkov.wordteacher.shared.repository.book.AndroidBookRepositories
 import com.aglushkov.wordteacher.shared.repository.book.BookImportRepository
@@ -101,6 +102,11 @@ class AppModule {
     @AppComp
     @Provides
     fun platform(): String = "android"
+
+    @AppComp
+    @Provides
+    fun articleMediaLoader(context: Context, fileSystem: FileSystem) =
+        createArticleMediaLoader(fileSystem, context.cacheDir.toOkioPath() / "article-images")
 
     @BasePath
     @AppComp
