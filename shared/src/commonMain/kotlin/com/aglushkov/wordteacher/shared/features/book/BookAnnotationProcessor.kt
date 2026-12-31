@@ -1,10 +1,13 @@
 package com.aglushkov.wordteacher.shared.features.book
 
 import com.aglushkov.wordteacher.shared.dicts.Dict
-import com.aglushkov.wordteacher.shared.features.article.vm.DictAnnotationResolver
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleAnnotation
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
+import com.aglushkov.wordteacher.shared.features.article.vm.DictAnnotationResolver
+import com.aglushkov.wordteacher.shared.features.article.vm.resolveTextHighlights
 import com.aglushkov.wordteacher.shared.model.BookBlock
 import com.aglushkov.wordteacher.shared.model.BookChunk
+import com.aglushkov.wordteacher.shared.model.Card
 import com.aglushkov.wordteacher.shared.model.WordTeacherWord
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentence
@@ -18,6 +21,13 @@ data class BookPhrase(
     val word: String,
     val partsOfSpeech: List<WordTeacherWord.PartOfSpeech>,
     val example: String,
+)
+
+data class BookTextHighlight(val start: Int, val end: Int, val annotation: ArticleAnnotation)
+
+data class BookChunkAnnotations(
+    val dictionaryMatches: List<BookPhrase> = emptyList(),
+    val highlights: List<BookTextHighlight> = emptyList(),
 )
 
 internal class BookAnnotationProcessor(private val source: NLPCore) {
@@ -37,9 +47,15 @@ internal class BookAnnotationProcessor(private val source: NLPCore) {
         previous: BookChunk?,
         next: BookChunk?,
         language: String?,
-        dicts: List<Dict>,
-    ): List<BookPhrase> {
-        if (dicts.isEmpty()) return emptyList()
+        dictionaries: List<Dict>,
+        cards: Map<Pair<String, WordTeacherWord.PartOfSpeech>, Card>,
+        selection: ArticleVM.SelectionState,
+    ): BookChunkAnnotations {
+        val dicts = selection.selectedDictionaries(dictionaries)
+        val showCardProgress = selection.cardSetWords && cards.isNotEmpty()
+        if (dicts.isEmpty() && !showCardProgress && selection.partsOfSpeech.isEmpty() && selection.phrases.isEmpty()) {
+            return BookChunkAnnotations()
+        }
         if (activeDicts != dicts) {
             matches.clear()
             activeDicts = dicts
@@ -49,20 +65,32 @@ internal class BookAnnotationProcessor(private val source: NLPCore) {
         val sentences = tagged.remove(cacheKey) ?: TaggedChunk(tag(chunk, previous, next, language, core))
         tagged[cacheKey] = sentences
         if (tagged.size > 18) tagged.remove(tagged.keys.first())
-        val result = mutableListOf<BookPhrase>()
+        val dictionaryMatches = mutableListOf<BookPhrase>()
+        val highlights = mutableListOf<BookTextHighlight>()
         for ((sentence, start) in sentences.sentences) {
             currentCoroutineContext().ensureActive()
             if (sentence.tokenSpans.isEmpty()) continue
-            val hits = matches.remove(sentence.text) ?: resolver.resolve(dicts, sentence, sentence.phrases())
+            val phrases = sentence.phrases()
+            for (highlight in resolveTextHighlights(sentence, phrases, cards, selection)) {
+                val from = (start + highlight.start).coerceAtLeast(0)
+                val to = (start + highlight.end).coerceAtMost(chunk.text.length)
+                if (from < to) highlights.add(BookTextHighlight(from, to, highlight))
+            }
+            if (dicts.isEmpty()) continue
+            val hits = matches.remove(sentence.text) ?: resolver.resolve(dicts, sentence, phrases)
             matches[sentence.text] = hits
             if (matches.size > 128) matches.remove(matches.keys.first())
             for (hit in hits) {
+                if (!selection.includesDictionaryEntry(hit.entry.word)) continue
                 val from = (start + hit.start).coerceAtLeast(0)
                 val to = (start + hit.end).coerceAtMost(chunk.text.length)
-                if (from < to) result.add(BookPhrase(from, to, hit.entry.word, hit.entry.partOfSpeeches, sentence.text))
+                if (from < to) dictionaryMatches.add(BookPhrase(from, to, hit.entry.word, hit.entry.partOfSpeeches, sentence.text))
             }
         }
-        return result.distinct().sortedWith(compareBy<BookPhrase> { it.start }.thenByDescending { it.end })
+        return BookChunkAnnotations(
+            dictionaryMatches.distinct().sortedWith(compareBy<BookPhrase> { it.start }.thenByDescending { it.end }),
+            highlights,
+        )
     }
 
     private suspend fun tag(

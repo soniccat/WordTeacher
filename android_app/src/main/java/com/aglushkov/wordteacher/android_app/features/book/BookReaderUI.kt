@@ -21,12 +21,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.features.article.views.TextHighlightingSettings
+import com.aglushkov.wordteacher.shared.features.book.BookChunkAnnotations
 import com.aglushkov.wordteacher.shared.features.book.BookChunkKey
 import com.aglushkov.wordteacher.shared.features.book.BookReaderLocation
 import com.aglushkov.wordteacher.shared.features.book.BookReaderVM
 import com.aglushkov.wordteacher.shared.features.definitions.views.BottomSheetStates
 import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionBottomSheet
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.general.views.ModalSideSheet
+import com.aglushkov.wordteacher.shared.general.views.SideSheetValue
+import com.aglushkov.wordteacher.shared.general.views.rememberSideSheetState
+import com.aglushkov.wordteacher.shared.general.views.windowInsetsRightPadding
 import com.aglushkov.wordteacher.shared.model.Book
 import com.aglushkov.wordteacher.shared.model.BookLocator
 import com.aglushkov.wordteacher.shared.model.BookLink
@@ -53,16 +59,16 @@ fun BookReaderUI(
     val location by vm.location.collectAsState()
     val showDefinition by vm.showDefinition.collectAsState()
     val canReturn by vm.canReturn.collectAsState()
-    val highlights by vm.highlightPhrases.collectAsState()
+    val optionsSheet = rememberSideSheetState(SideSheetValue.Closed)
     val outlineSheet = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
     val definitionSheet = rememberSwipeableState(BottomSheetStates.Collapsed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var menu by remember { mutableStateOf(false) }
     var textStep by rememberSaveable { mutableIntStateOf(0) }
     var visiblePosition by remember { mutableStateOf<BookLocator?>(null) }
     val book = result.data()
 
+    val optionsVisible = !optionsSheet.isClosed || optionsSheet.targetValue == SideSheetValue.Open
     val definitionVisible = showDefinition || definitionSheet.currentValue != BottomSheetStates.Collapsed ||
         definitionSheet.targetValue != BottomSheetStates.Collapsed
 
@@ -79,9 +85,14 @@ fun BookReaderUI(
         }
     }
 
-    BackHandler(outlineSheet.isVisible) { scope.launch { outlineSheet.hide() } }
-    BackHandler(!outlineSheet.isVisible && definitionVisible) { vm.closeDefinition() }
-    BackHandler(canReturn && !outlineSheet.isVisible && !definitionVisible) { vm.returnToText() }
+    BackHandler(outlineSheet.isVisible || optionsVisible || definitionVisible || canReturn) {
+        when {
+            outlineSheet.isVisible -> scope.launch { outlineSheet.hide() }
+            optionsVisible -> scope.launch { optionsSheet.close() }
+            definitionVisible -> vm.closeDefinition()
+            else -> vm.returnToText()
+        }
+    }
 
     ModalBottomSheetLayout(
         sheetState = outlineSheet,
@@ -95,84 +106,116 @@ fun BookReaderUI(
         },
         sheetShape = MaterialTheme.shapes.large,
     ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text(book?.metadata?.title.orEmpty(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
-                    navigationIcon = {
-                        IconButton(onClick = { if (canReturn) vm.returnToText() else onBack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack,
-                                stringResource(if (canReturn) Res.string.book_back_to_text else Res.string.book_back))
-                        }
-                    },
-                    actions = {
-                        if (book != null && location != null) {
-                            IconButton(onClick = { scope.launch { outlineSheet.show() } }) {
-                                Icon(Icons.AutoMirrored.Outlined.List, stringResource(Res.string.book_contents))
+        ModalSideSheet(
+            sideSheetState = optionsSheet,
+            gesturesEnabled = book != null && location != null,
+            sideSheetContent = {
+                if (book != null) {
+                    BookReaderOptions(
+                        vm = vm,
+                        textStep = textStep,
+                        isComplete = book.isComplete,
+                        onTextStepChange = { textStep = it },
+                        onToggleComplete = {
+                            scope.launch { optionsSheet.close() }
+                            scope.launch {
+                                try {
+                                    vm.setComplete(!book.isComplete)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    snackbar.showSnackbar(getString(Res.string.error_default))
+                                }
                             }
-                            Box {
-                                IconButton(onClick = { menu = true }) {
+                        },
+                    )
+                }
+            },
+        ) {
+            Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(book?.metadata?.title.orEmpty(), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                        navigationIcon = {
+                            IconButton(onClick = { if (canReturn) vm.returnToText() else onBack() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                                    stringResource(if (canReturn) Res.string.book_back_to_text else Res.string.book_back))
+                            }
+                        },
+                        actions = {
+                            if (book != null && location != null) {
+                                IconButton(onClick = { scope.launch { outlineSheet.show() } }) {
+                                    Icon(Icons.AutoMirrored.Outlined.List, stringResource(Res.string.book_contents))
+                                }
+                                IconButton(onClick = { scope.launch { optionsSheet.open() } }) {
                                     Icon(Icons.Default.MoreVert, stringResource(Res.string.book_reader_options))
                                 }
-                                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                    DropdownMenuItem(enabled = textStep < 5, onClick = { textStep++ }) {
-                                        Text(stringResource(Res.string.book_larger_text))
-                                    }
-                                    DropdownMenuItem(enabled = textStep > -3, onClick = { textStep-- }) {
-                                        Text(stringResource(Res.string.book_smaller_text))
-                                    }
-                                    DropdownMenuItem(onClick = { vm.highlightPhrases.value = !highlights }) {
-                                        Checkbox(checked = highlights, onCheckedChange = null)
-                                        Spacer(Modifier.width(10.dp))
-                                        Text(stringResource(Res.string.book_highlight_phrases))
-                                    }
-                                    DropdownMenuItem(onClick = {
-                                        menu = false
-                                        scope.launch {
-                                            try {
-                                                vm.setComplete(!book.isComplete)
-                                            } catch (error: CancellationException) {
-                                                throw error
-                                            } catch (_: Exception) {
-                                                snackbar.showSnackbar(getString(Res.string.error_default))
-                                            }
-                                        }
-                                    }) {
-                                        Text(stringResource(if (book.isComplete) Res.string.book_mark_unfinished else Res.string.book_mark_finished))
-                                    }
+                            }
+                        },
+                    )
+                },
+                snackbarHost = { SnackbarHost(snackbar) },
+            ) { padding ->
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    val current = location
+                    when {
+                        result is Resource.Error -> ReaderLoadError(vm::reload)
+                        current == null -> CircularProgressIndicator()
+                        else -> ReaderPages(vm, current, textStep, { visiblePosition = it }) { link ->
+                            scope.launch {
+                                val opened = try {
+                                    if (link.externalUrl != null) {
+                                        openUrl(checkNotNull(link.externalUrl))
+                                        true
+                                    } else vm.follow(link)
+                                } catch (error: CancellationException) {
+                                    throw error
+                                } catch (_: Exception) {
+                                    false
                                 }
+                                if (!opened) snackbar.showSnackbar(getString(Res.string.book_link_unavailable))
                             }
-                        }
-                    },
-                )
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                val current = location
-                when {
-                    result is Resource.Error -> ReaderLoadError(vm::reload)
-                    current == null -> CircularProgressIndicator()
-                    else -> ReaderPages(vm, current, textStep, { visiblePosition = it }) { link ->
-                        scope.launch {
-                            val opened = try {
-                                if (link.externalUrl != null) {
-                                    openUrl(checkNotNull(link.externalUrl))
-                                    true
-                                } else vm.follow(link)
-                            } catch (error: CancellationException) {
-                                throw error
-                            } catch (_: Exception) {
-                                false
-                            }
-                            if (!opened) snackbar.showSnackbar(getString(Res.string.book_link_unavailable))
                         }
                     }
                 }
             }
+            DefinitionBottomSheet(vm.definitions, definitionSheet, constraints.maxHeight)
         }
-        DefinitionBottomSheet(vm.definitions, definitionSheet, constraints.maxHeight)
     }
+}
+
+@Composable
+private fun BookReaderOptions(
+    vm: BookReaderVM,
+    textStep: Int,
+    isComplete: Boolean,
+    onTextStepChange: (Int) -> Unit,
+    onToggleComplete: () -> Unit,
+) {
+    val selectionState by vm.selectionState.collectAsState()
+    val dictPaths by vm.dictPaths.collectAsState()
+    val optionModifier = Modifier.padding(horizontal = 8.dp).windowInsetsRightPadding()
+
+    TextButton(onClick = { onTextStepChange(textStep + 1) }, enabled = textStep < 5, modifier = optionModifier) {
+        Text(stringResource(Res.string.book_larger_text))
+    }
+    TextButton(onClick = { onTextStepChange(textStep - 1) }, enabled = textStep > -3, modifier = optionModifier) {
+        Text(stringResource(Res.string.book_smaller_text))
+    }
+    TextButton(onClick = onToggleComplete, modifier = optionModifier) {
+        Text(stringResource(if (isComplete) Res.string.book_mark_unfinished else Res.string.book_mark_finished))
+    }
+    Divider()
+
+    TextHighlightingSettings(
+        selectionState = selectionState,
+        dictPaths = dictPaths,
+        onCardSetWordSelectionChanged = vm::onCardSetWordSelectionChanged,
+        onFilterDictSingleWordEntriesChanged = vm::onFilterDictSingleWordEntriesChanged,
+        onDictSelectionChanged = vm::onDictSelectionChanged,
+        onPhraseSelectionChanged = vm::onPhraseSelectionChanged,
+        onPartOfSpeechSelectionChanged = vm::onPartOfSpeechSelectionChanged,
+    )
 }
 
 @Composable
@@ -187,7 +230,7 @@ private fun ReaderPages(
     val first = location.index.indexOf(targetKey) ?: 0
     val list = rememberLazyListState(initialFirstVisibleItemIndex = first)
     val chunks by vm.chunks.collectAsState()
-    val phrases by vm.phrases.collectAsState()
+    val annotations by vm.annotations.collectAsState()
     val error by vm.contentError.collectAsState()
     val geometry = remember { mutableStateMapOf<BookChunkKey, BookChunkGeometry>() }
     var restoredRevision by remember { mutableIntStateOf(-1) }
@@ -256,7 +299,7 @@ private fun ReaderPages(
                         geometry[key] = measurement
                         onDispose { if (geometry[key] == measurement) geometry.remove(key) }
                     }
-                    BookChunkContent(chunk, phrases[key].orEmpty(), 17 + 2 * textStep, measurement,
+                    BookChunkContent(chunk, annotations[key] ?: BookChunkAnnotations(), 17 + 2 * textStep, measurement,
                         asset = vm::asset, onLink = onLink, onDefine = { vm.define(chunk, it, raw = false) })
                 }
             }

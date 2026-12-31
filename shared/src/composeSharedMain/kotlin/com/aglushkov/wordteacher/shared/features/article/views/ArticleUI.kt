@@ -5,7 +5,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -49,28 +48,22 @@ import com.aglushkov.wordteacher.shared.general.LocalDimens
 import com.aglushkov.wordteacher.shared.general.LocalDimensWord
 import com.aglushkov.wordteacher.shared.general.item.BaseViewItem
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
-import com.aglushkov.wordteacher.shared.general.resource.hasData
 import com.aglushkov.wordteacher.shared.general.resource.isLoaded
-import com.aglushkov.wordteacher.shared.general.resource.isLoading
 import com.aglushkov.wordteacher.shared.general.resource.on
 import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.views.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
-import com.aglushkov.wordteacher.shared.general.views.LoadingViewItemUI
 import com.aglushkov.wordteacher.shared.general.views.ModalSideSheet
 import com.aglushkov.wordteacher.shared.general.views.SideSheetValue
 import com.aglushkov.wordteacher.shared.general.views.pxToDp
 import com.aglushkov.wordteacher.shared.general.views.rememberSideSheetState
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
-import com.aglushkov.wordteacher.shared.general.views.windowInsetsRightPadding
 import com.aglushkov.wordteacher.shared.model.Header
 import com.aglushkov.wordteacher.shared.model.WordTeacherWord
 import com.aglushkov.wordteacher.shared.model.nlp.ChunkType
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentence
 import com.aglushkov.wordteacher.shared.model.nlp.chunkEnum
-import com.aglushkov.wordteacher.shared.model.nlp.toStringResource
 import com.aglushkov.wordteacher.shared.model.partOfSpeechEnum
-import com.aglushkov.wordteacher.shared.model.toStringResource
 import wordteacher.shared.generated.resources.Res
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -82,12 +75,6 @@ import wordteacher.shared.generated.resources.article_empty
 import wordteacher.shared.generated.resources.article_filter_24
 import wordteacher.shared.generated.resources.article_mark_as_read
 import wordteacher.shared.generated.resources.article_mark_as_unread
-import wordteacher.shared.generated.resources.article_side_sheet_part_of_speech_title
-import wordteacher.shared.generated.resources.article_side_sheet_selection_cardset_words
-import wordteacher.shared.generated.resources.article_side_sheet_selection_dicts
-import wordteacher.shared.generated.resources.article_side_sheet_selection_filter_dict_single_word_entries
-import wordteacher.shared.generated.resources.article_side_sheet_selection_phrases
-import wordteacher.shared.generated.resources.article_side_sheet_title
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -98,6 +85,7 @@ fun ArticleUI(
     val coroutineScope = rememberCoroutineScope()
     val state by vm.state.collectAsState()
     val article by vm.article.collectAsState()
+    val dictPaths by vm.dictPaths.collectAsState()
     val paragraphs by vm.paragraphs.collectAsState()
     val data = paragraphs.data()
 
@@ -150,7 +138,15 @@ fun ArticleUI(
 
         ModalSideSheet(
             sideSheetContent = {
-                ArticleSideSheetContent(vm, state)
+                TextHighlightingSettings(
+                    selectionState = state.selectionState,
+                    dictPaths = dictPaths,
+                    onCardSetWordSelectionChanged = vm::onCardSetWordSelectionChanged,
+                    onFilterDictSingleWordEntriesChanged = vm::onFilterDictSingleWordEntriesChanged,
+                    onDictSelectionChanged = vm::onDictSelectionChanged,
+                    onPhraseSelectionChanged = vm::onPhraseSelectionChanged,
+                    onPartOfSpeechSelectionChanged = vm::onPartOfSpeechSelectionChanged,
+                )
             },
             sideSheetState = sideSheetState
         ) {
@@ -258,87 +254,6 @@ fun ArticleUI(
                 }
             }
         }
-    }
-}
-
-// TODO: consider passing prepared view items from vm instead of resolving them here
-@Composable
-private fun ArticleSideSheetContent(
-    vm: ArticleVM,
-    state: ArticleVM.InMemoryState
-) {
-    val dictPaths by vm.dictPaths.collectAsState()
-
-    Text(
-        modifier = Modifier.padding(all = LocalDimens.current.contentPadding).windowInsetsRightPadding(),
-        text = stringResource(Res.string.article_side_sheet_title),
-        style = LocalAppTypography.current.articleSideSheetSection
-    )
-
-    CheckableListItem(
-        modifier = Modifier.windowInsetsRightPadding(),
-        isChecked = state.selectionState.cardSetWords,
-        text = stringResource(Res.string.article_side_sheet_selection_cardset_words),
-        onClicked = { vm.onCardSetWordSelectionChanged() }
-    )
-
-    Text(
-        modifier = Modifier.padding(all = LocalDimens.current.contentPadding).windowInsetsRightPadding(),
-        text = stringResource(Res.string.article_side_sheet_selection_dicts),
-        style = LocalAppTypography.current.articleSideSheetSection
-    )
-    if (dictPaths.hasData()) {
-        if (dictPaths.data()?.isNotEmpty() == true) {
-            CheckableListItem(
-                modifier = Modifier.windowInsetsRightPadding(),
-                isChecked = state.selectionState.filterDictSingleWordEntries,
-                text = stringResource(Res.string.article_side_sheet_selection_filter_dict_single_word_entries),
-                onClicked = { vm.onFilterDictSingleWordEntriesChanged() }
-            )
-        }
-
-        dictPaths.data()?.onEach {
-            CheckableListItem(
-                modifier = Modifier.windowInsetsRightPadding(),
-                isChecked = !state.selectionState.deselectedDicts.contains(it),
-                text = it,
-                onClicked = { vm.onDictSelectionChanged(it) }
-            )
-        }
-
-        if (dictPaths.isLoading()) {
-            LoadingViewItemUI()
-        }
-    } else {
-        // TODO: handle other states
-    }
-
-    Text(
-        modifier = Modifier.padding(all = LocalDimens.current.contentPadding).windowInsetsRightPadding(),
-        text = stringResource(Res.string.article_side_sheet_selection_phrases),
-        style = LocalAppTypography.current.articleSideSheetSection
-    )
-    ChunkType.entries.toTypedArray().onEach { chunkType ->
-        CheckableListItem(
-            modifier = Modifier.windowInsetsRightPadding(),
-            isChecked = state.selectionState.phrases.contains(chunkType),
-            text = chunkType.toStringResource().resolve(),
-            onClicked = { vm.onPhraseSelectionChanged(chunkType) }
-        )
-    }
-
-    Text(
-        modifier = Modifier.padding(all = LocalDimens.current.contentPadding).windowInsetsRightPadding(),
-        text = stringResource(Res.string.article_side_sheet_part_of_speech_title),
-        style = LocalAppTypography.current.articleSideSheetSection
-    )
-    WordTeacherWord.PartOfSpeech.values().onEach { partOfSpeech ->
-        CheckableListItem(
-            modifier = Modifier.windowInsetsRightPadding(),
-            isChecked = state.selectionState.partsOfSpeech.contains(partOfSpeech),
-            text = partOfSpeech.toStringResource().resolve(),
-            onClicked = { vm.onPartOfSpeechSelectionChanged(partOfSpeech) }
-        )
     }
 }
 
@@ -739,11 +654,7 @@ private fun AnnotatedString.Range<String>.resolveColor(
     isDarkTheme: Boolean
 ): AnnotationColors {
     return when(tag) {
-        ROUNDED_ANNOTATION_PROGRESS_VALUE -> {
-            val progressLevel = item.toIntOrNull() ?: 0
-            val newAlpha = (0.1f + progressLevel * 0.1f).coerceAtMost(8.0f)
-            AnnotationColors(colors.secondary, newAlpha)
-        }
+        ROUNDED_ANNOTATION_PROGRESS_VALUE -> progressAnnotationColors(colors, item.toIntOrNull() ?: 0)
         ROUNDED_ANNOTATION_PART_OF_SPEECH_VALUE ->
             PartOfSpeechToColorMap[partOfSpeechEnum(item)] ?: AnnotationColors(null)
         ROUNDED_ANNOTATION_PHRASE_VALUE ->
@@ -757,6 +668,16 @@ private fun AnnotatedString.Range<String>.resolveColor(
         else -> AnnotationColors(null)
     }
 }
+
+fun textHighlightBackgroundColor(annotation: ArticleAnnotation, colors: Colors): Color? = when (annotation) {
+    is ArticleAnnotation.LearnProgress -> progressAnnotationColors(colors, annotation.learnLevel).bgColor
+    is ArticleAnnotation.PartOfSpeech -> PartOfSpeechToColorMap[annotation.partOfSpeech]?.bgColor
+    is ArticleAnnotation.Phrase -> PhraseTypeToColorMap[annotation.phrase]?.bgColor
+    is ArticleAnnotation.DictWord -> null
+}
+
+private fun progressAnnotationColors(colors: Colors, learnLevel: Int) =
+    AnnotationColors(colors.secondary, (0.1f + learnLevel * 0.1f).coerceIn(0f, 1f))
 
 private val PartOfSpeechToColorMap = mapOf(
     WordTeacherWord.PartOfSpeech.Noun to AnnotationColors(Color(0xFFCE00F1)),
@@ -780,24 +701,6 @@ private val PhraseTypeToColorMap = mapOf(
     ChunkType.ADJP to AnnotationColors(Color(0xFFECC13D)),
     ChunkType.ADVP to AnnotationColors(Color(0xFFF33119)),
     ChunkType.X to AnnotationColors(Color(0xFF5E0A0A)),
-)
-
-@OptIn(ExperimentalMaterialApi::class)
-@Composable
-fun CheckableListItem(
-    modifier: Modifier = Modifier,
-    isChecked: Boolean,
-    text: String,
-    onClicked: () -> Unit
-) = ListItem(
-    modifier = modifier.clickable(onClick = onClicked),
-    trailing = {
-        Checkbox(
-            checked = isChecked,
-            onCheckedChange = null
-        )
-    },
-    text = { Text(text) },
 )
 
 private class AnnotationColors(

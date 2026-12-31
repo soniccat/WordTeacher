@@ -1,14 +1,20 @@
 package com.aglushkov.wordteacher.shared.features.book
 
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
 import com.aglushkov.wordteacher.shared.features.definitions.vm.DefinitionsContext
 import com.aglushkov.wordteacher.shared.features.definitions.vm.DefinitionsVM
 import com.aglushkov.wordteacher.shared.features.definitions.vm.DefinitionsWordContext
 import com.aglushkov.wordteacher.shared.features.definitions.vm.toPartsOfSpeechFilter
 import com.aglushkov.wordteacher.shared.general.Logger
+import com.aglushkov.wordteacher.shared.general.Quadruple
 import com.aglushkov.wordteacher.shared.general.TimeSource
 import com.aglushkov.wordteacher.shared.general.ViewModel
 import com.aglushkov.wordteacher.shared.general.e
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.general.settings.SettingStore
+import com.aglushkov.wordteacher.shared.general.settings.serializable
+import com.aglushkov.wordteacher.shared.general.settings.settingJsonCoder
 import com.aglushkov.wordteacher.shared.model.Book
 import com.aglushkov.wordteacher.shared.model.BookAsset
 import com.aglushkov.wordteacher.shared.model.BookChunk
@@ -17,8 +23,10 @@ import com.aglushkov.wordteacher.shared.model.BookLocator
 import com.aglushkov.wordteacher.shared.model.BookReadingProgress
 import com.aglushkov.wordteacher.shared.model.BookTarget
 import com.aglushkov.wordteacher.shared.model.WordTeacherWord
+import com.aglushkov.wordteacher.shared.model.nlp.ChunkType
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.repository.book.BookRepository
+import com.aglushkov.wordteacher.shared.repository.cardset.CardsRepository
 import com.aglushkov.wordteacher.shared.repository.dict.DictRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +44,8 @@ open class BookReaderVM(
     val definitions: DefinitionsVM,
     private val repository: BookRepository,
     dictRepository: DictRepository,
+    private val cardsRepository: CardsRepository,
+    private val settings: SettingStore,
     nlpCore: NLPCore,
     private val timeSource: TimeSource,
 ) : ViewModel() {
@@ -45,13 +55,18 @@ open class BookReaderVM(
     val location = mutableLocation.asStateFlow()
     private val mutableChunks = MutableStateFlow<Map<BookChunkKey, BookChunk>>(emptyMap())
     val chunks = mutableChunks.asStateFlow()
-    private val mutablePhrases = MutableStateFlow<Map<BookChunkKey, List<BookPhrase>>>(emptyMap())
-    val phrases = mutablePhrases.asStateFlow()
+    private val mutableAnnotations = MutableStateFlow<Map<BookChunkKey, BookChunkAnnotations>>(emptyMap())
+    val annotations = mutableAnnotations.asStateFlow()
     private val mutableContentError = MutableStateFlow(false)
     val contentError = mutableContentError.asStateFlow()
     private val mutableShowDefinition = MutableStateFlow(false)
     val showDefinition = mutableShowDefinition.asStateFlow()
-    val highlightPhrases = MutableStateFlow(true)
+    val selectionState = settings.prefs.map { prefs ->
+        prefs.serializable<ArticleVM.SelectionState>(SELECTION_STATE_KEY.name) ?: ArticleVM.SelectionState()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, settings.serializable(SELECTION_STATE_KEY.name) ?: ArticleVM.SelectionState())
+    val dictPaths = dictRepository.dicts.map { resource ->
+        resource.map { dicts -> dicts.orEmpty().map { it.path.name } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), Resource.Uninitialized())
     private val mutableCanReturn = MutableStateFlow(false)
     val canReturn = mutableCanReturn.asStateFlow()
     private val viewport = MutableStateFlow<IntRange?>(null)
@@ -76,30 +91,35 @@ open class BookReaderVM(
 
         viewModelScope.launch(Dispatchers.Default.limitedParallelism(1)) {
             val processor = BookAnnotationProcessor(nlpCore)
-            combine(chunks, dictRepository.dicts, highlightPhrases) { chunks, dicts, enabled ->
-                Triple(chunks, dicts.data().orEmpty(), enabled)
-            }.collectLatest { (loadedChunks, dictionaries, enabled) ->
-                if (!enabled || dictionaries.isEmpty()) {
-                    mutablePhrases.value = emptyMap()
-                    return@collectLatest
+            val cardProgress = cardsRepository.cards.map { resource ->
+                resource.data().orEmpty().associateBy { it.term to it.partOfSpeech }
+            }.distinctUntilChanged()
+            var previousSelection = selectionState.value
+            combine(chunks, dictRepository.dicts, cardProgress, selectionState) { chunks, dicts, cards, selection ->
+                Quadruple(chunks, dicts.data().orEmpty(), cards, selection)
+            }.collectLatest { (loadedChunks, dictionaries, cards, selection) ->
+                val matches = if (previousSelection == selection) {
+                    annotations.value.filterKeys { it in loadedChunks }.toMutableMap()
+                } else {
+                    mutableMapOf()
                 }
+                previousSelection = selection
+                mutableAnnotations.value = matches.toMap()
                 val publication = book.value.data() ?: return@collectLatest
                 val languages = publication.sections.associate { it.id to (it.language ?: publication.metadata.language) }
-                val matches = mutableMapOf<BookChunkKey, List<BookPhrase>>()
                 try {
                     for ((key, chunk) in loadedChunks) {
                         matches[key] = processor.annotate(chunk,
                             loadedChunks[key.copy(chunkIndex = key.chunkIndex - 1)],
                             loadedChunks[key.copy(chunkIndex = key.chunkIndex + 1)],
-                            languages[key.sectionId], dictionaries)
-                        mutablePhrases.value = matches.toMap()
+                            languages[key.sectionId], dictionaries, cards, selection)
+                        mutableAnnotations.value = matches.toMap()
                     }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    Logger.e("Book phrase annotation failed: ${error.message}", "BookReaderVM")
+                    Logger.e("Book annotation failed: ${error.message}", "BookReaderVM")
                 }
-                if (loadedChunks.isEmpty()) mutablePhrases.value = emptyMap()
             }
         }
 
@@ -245,7 +265,7 @@ open class BookReaderVM(
     }
 
     fun define(chunk: BookChunk, offset: Int, raw: Boolean) {
-        val phrase = if (raw) null else phrases.value[BookChunkKey(chunk.sectionId, chunk.index)]
+        val phrase = if (raw) null else annotations.value[BookChunkKey(chunk.sectionId, chunk.index)]?.dictionaryMatches
             ?.firstOrNull { offset in it.start until it.end }
         val block = chunk.style.blocks.firstOrNull { offset in it.start until it.end } ?: return
         val text = chunk.text.substring(block.start, block.end)
@@ -261,12 +281,32 @@ open class BookReaderVM(
 
     fun closeDefinition() { mutableShowDefinition.value = false }
 
+    fun onCardSetWordSelectionChanged() = updateSelection { it.toggleCardSetWords() }
+
+    fun onFilterDictSingleWordEntriesChanged() = updateSelection { it.toggleFilterDictSingleWords() }
+
+    fun onDictSelectionChanged(dictPath: String) = updateSelection { it.toggleDictionary(dictPath) }
+
+    fun onPhraseSelectionChanged(phraseType: ChunkType) = updateSelection { it.togglePhrase(phraseType) }
+
+    fun onPartOfSpeechSelectionChanged(partOfSpeech: WordTeacherWord.PartOfSpeech) =
+        updateSelection { it.togglePartOfSpeech(partOfSpeech) }
+
+    private fun updateSelection(transform: (ArticleVM.SelectionState) -> ArticleVM.SelectionState) {
+        settings.edit { prefs ->
+            val selection = prefs.serializable<ArticleVM.SelectionState>(SELECTION_STATE_KEY.name) ?: ArticleVM.SelectionState()
+            prefs[SELECTION_STATE_KEY] = settingJsonCoder.encodeToString(transform(selection))
+        }
+    }
+
     override fun onCleared() {
         progressWrites.close()
+        cardsRepository.cancel()
         super.onCleared()
     }
 
     private companion object {
+        val SELECTION_STATE_KEY = stringPreferencesKey("bookSelectionState")
         val WORD = Regex("""[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*""")
     }
 }

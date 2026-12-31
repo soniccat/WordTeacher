@@ -12,6 +12,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,7 +38,8 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.aglushkov.wordteacher.shared.features.book.BookPhrase
+import com.aglushkov.wordteacher.shared.features.article.views.textHighlightBackgroundColor
+import com.aglushkov.wordteacher.shared.features.book.BookChunkAnnotations
 import com.aglushkov.wordteacher.shared.general.addClickableText
 import com.aglushkov.wordteacher.shared.model.BookAsset
 import com.aglushkov.wordteacher.shared.model.BookBlock
@@ -85,7 +87,7 @@ private class BlockGroup(val rowId: Long?, val blocks: MutableList<BookBlock>)
 @Composable
 internal fun BookChunkContent(
     chunk: BookChunk,
-    phrases: List<BookPhrase>,
+    annotations: BookChunkAnnotations,
     fontSize: Int,
     geometry: BookChunkGeometry,
     asset: suspend (String) -> BookAsset?,
@@ -108,7 +110,7 @@ internal fun BookChunkContent(
         for (group in groups) {
             if (group.rowId == null) {
                 val block = group.blocks.single()
-                BookBlockText(chunk, block, phrases, fontSize, geometry, asset, onLink, onDefine)
+                BookBlockText(chunk, block, annotations, fontSize, geometry, asset, onLink, onDefine)
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                     val cells = group.blocks.groupBy { block ->
@@ -121,7 +123,7 @@ internal fun BookChunkContent(
                         Column(Modifier.weight(span.toFloat()).border(0.5.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.22f))
                             .padding(horizontal = 6.dp)) {
                             for (block in blocks) {
-                                BookBlockText(chunk, block, phrases, fontSize, geometry, asset, onLink, onDefine)
+                                BookBlockText(chunk, block, annotations, fontSize, geometry, asset, onLink, onDefine)
                             }
                         }
                     }
@@ -136,7 +138,7 @@ internal fun BookChunkContent(
 private fun BookBlockText(
     chunk: BookChunk,
     block: BookBlock,
-    phrases: List<BookPhrase>,
+    chunkAnnotations: BookChunkAnnotations,
     fontSize: Int,
     geometry: BookChunkGeometry,
     asset: suspend (String) -> BookAsset?,
@@ -191,6 +193,7 @@ private fun BookBlockText(
     val standAloneImage = raw.trim() == "\uFFFC"
     val openLink by rememberUpdatedState(onLink)
     val define by rememberUpdatedState(onDefine)
+    val phrases = chunkAnnotations.dictionaryMatches
     val annotations = remember(chunk, block, phrases, palette, fontSize, imageText) {
         buildAnnotatedString {
             for (i in raw.indices) {
@@ -254,6 +257,19 @@ private fun BookBlockText(
             modifier = Modifier.weight(1f)
                 .then(if (palette.isLight) cssColor(inherited["background-color"])?.let { Modifier.background(it) } ?: Modifier
                     else Modifier)
+                .drawWithCache {
+                    val layout = geometry.textLayouts[block]
+                    val backgrounds = if (layout == null) emptyList() else chunkAnnotations.highlights.mapNotNull { highlight ->
+                        val start = maxOf(highlight.start, block.start) - block.start
+                        val end = minOf(highlight.end, block.end) - block.start
+                        if (start >= end) return@mapNotNull null
+                        val color = textHighlightBackgroundColor(highlight.annotation, palette) ?: return@mapNotNull null
+                        layout.getPathForRange(start, end) to color
+                    }
+                    onDrawBehind {
+                        for ((path, color) in backgrounds) drawPath(path, color)
+                    }
+                }
                 .onGloballyPositioned { geometry.blocks[block] = it }
                 .semantics {
                     if (isHeading) heading()

@@ -22,6 +22,7 @@ import com.aglushkov.wordteacher.shared.features.definitions.vm.DefinitionsVM
 import com.aglushkov.wordteacher.shared.features.find_article.DaggerFindArticleComponent
 import com.aglushkov.wordteacher.shared.features.learning.vm.LearningVM
 import com.aglushkov.wordteacher.shared.features.learning_session_result.vm.LearningSessionResultVM
+import com.aglushkov.wordteacher.shared.repository.cardset.CardsRepository
 import com.arkivanov.decompose.ComponentContext
 import com.arkivanov.decompose.childContext
 import dagger.Module
@@ -43,9 +44,18 @@ class MainComposeModule {
                         .setDeps(appComponent)
                         .build()
                         .definitionsDecomposeComponent()
-                    BookReaderDecomposeComponent(context, configuration.bookId, definitions,
-                        appComponent.bookRepository(), appComponent.dictRepository(),
-                        appComponent.nlpCore(), appComponent.timeSource(), appComponent.analytics())
+                    BookReaderDecomposeComponent(
+                        componentContext = context,
+                        bookId = configuration.bookId,
+                        definitions = definitions,
+                        repository = appComponent.bookRepository(),
+                        dictRepository = appComponent.dictRepository(),
+                        cardsRepository = CardsRepository(appComponent.database()),
+                        settings = appComponent.settings(),
+                        nlpCore = appComponent.nlpCore(),
+                        timeSource = appComponent.timeSource(),
+                        analytics = appComponent.analytics(),
+                    )
                 }
                 is MainDecomposeComponent.ChildConfiguration.ArticleConfiguration ->
                     DaggerArticleComposeComponent.builder()

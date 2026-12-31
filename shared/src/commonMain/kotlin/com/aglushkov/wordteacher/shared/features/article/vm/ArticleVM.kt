@@ -31,6 +31,7 @@ import com.aglushkov.wordteacher.shared.model.WordTeacherWord
 import com.aglushkov.wordteacher.shared.model.nlp.ChunkType
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentence
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentenceSlice
+import com.aglushkov.wordteacher.shared.model.nlp.PhraseSpan
 import com.aglushkov.wordteacher.shared.model.nlp.split
 import com.aglushkov.wordteacher.shared.model.nlp.toPartOfSpeech
 import com.aglushkov.wordteacher.shared.repository.article.ArticleRepository
@@ -147,7 +148,29 @@ interface ArticleVM: Clearable {
         val cardSetWords: Boolean = true,
         val deselectedDicts: List<String> = listOf(),
         val filterDictSingleWordEntries: Boolean = true,
-    )
+    ) {
+        internal fun toggleCardSetWords() = copy(cardSetWords = !cardSetWords)
+
+        internal fun toggleFilterDictSingleWords() =
+            copy(filterDictSingleWordEntries = !filterDictSingleWordEntries)
+
+        internal fun toggleDictionary(path: String) = copy(
+            deselectedDicts = if (path in deselectedDicts) deselectedDicts - path else deselectedDicts + path,
+        )
+
+        internal fun togglePhrase(type: ChunkType) = copy(
+            phrases = if (type in phrases) phrases - type else phrases + type,
+        )
+
+        internal fun togglePartOfSpeech(partOfSpeech: WordTeacherWord.PartOfSpeech) = copy(
+            partsOfSpeech = if (partOfSpeech in partsOfSpeech) partsOfSpeech - partOfSpeech
+            else partsOfSpeech + partOfSpeech,
+        )
+
+        internal fun selectedDictionaries(dicts: List<Dict>) = dicts.filter { it.path.name !in deselectedDicts }
+
+        internal fun includesDictionaryEntry(word: String) = !filterDictSingleWordEntries || ' ' in word
+    }
 
     data class AnnotationChooserState(
         val sentenceIndex: Int,
@@ -246,67 +269,12 @@ open class ArticleVMImpl(
         dicts: List<Dict>,
         selectionState: ArticleVM.SelectionState
     ): List<ArticleAnnotation> {
-        val progressAndPartOfSpeechAnnotations = sentence.tokenSpans.indices.mapNotNull { i ->
-            val span = sentence.tokenSpans[i]
-            val term = sentence.lemmaOrToken(i)
-            val partOfSpeech = sentence.tagEnum(i).toPartOfSpeech()
-
-            // TODO: that won't work with phrases
-            val progressAnnotation = if (selectionState.cardSetWords) {
-                val card = cards.data[term to partOfSpeech] ?: cards.data[term to WordTeacherWord.PartOfSpeech.Undefined]
-                card?.let { safeCard ->
-                    ArticleAnnotation.LearnProgress(
-                        start = span.start,
-                        end = span.end,
-                        learnLevel = safeCard.progress.currentLevel
-                    )
-                }
-            } else {
-                null
-            }
-
-            val partOfSpeechAnnotation = if (selectionState.partsOfSpeech.contains(partOfSpeech)) {
-                ArticleAnnotation.PartOfSpeech(
-                    start = span.start,
-                    end = span.end,
-                    partOfSpeech = partOfSpeech
-                )
-            } else {
-                null
-            }
-
-            listOfNotNull(progressAnnotation, partOfSpeechAnnotation)
-        }.flatten()
-
         val phrases = sentence.phrases()
-        val phraseAnnotations = phrases.mapNotNull { phrase ->
-            if (selectionState.phrases.contains(phrase.type)) {
-                ArticleAnnotation.Phrase(
-                    start = sentence.tokenSpans[phrase.start].start,
-                    end = sentence.tokenSpans[phrase.end - 1].end,
-                    phrase = phrase.type
-                )
-            } else {
-                null
-            }
-        }
-
-        val actualDicts = dicts.filter {
-            !selectionState.deselectedDicts.contains(it.path.name)
-        }
-        val dictAnnotationResolver = DictAnnotationResolver()
-        val dictAnnotations = dictAnnotationResolver.resolve(actualDicts, sentence, phrases).run {
-            if (selectionState.filterDictSingleWordEntries) {
-                // TODO: move that logic in dictAnnotationResolver instead of filtering here
-                filter {
-                    it.entry.word.contains(' ') // contains word delimiter
-                }
-            } else {
-                this
-            }
-        }
-
-        return progressAndPartOfSpeechAnnotations + phraseAnnotations + dictAnnotations
+        val highlights = resolveTextHighlights(sentence, phrases, cards.data, selectionState)
+        val dictAnnotations = DictAnnotationResolver()
+            .resolve(selectionState.selectedDictionaries(dicts), sentence, phrases)
+            .filter { selectionState.includesDictionaryEntry(it.entry.word) }
+        return highlights + dictAnnotations
     }
 
     private fun buildViewItems(
@@ -450,58 +418,27 @@ open class ArticleVMImpl(
 
     override fun onCardSetWordSelectionChanged() {
         analytics.send(AnalyticEvent.createActionEvent("Article.cardSetWordSelectionChanged"))
-        stateController.updateSelectionState {
-            it.copy(cardSetWords = !it.cardSetWords)
-        }
+        stateController.updateSelectionState { it.toggleCardSetWords() }
     }
 
     override fun onPartOfSpeechSelectionChanged(partOfSpeech: WordTeacherWord.PartOfSpeech) {
         analytics.send(AnalyticEvent.createActionEvent("Article.partOfSpeechSelectionChanged", mapOf("partOfSpeech" to partOfSpeech.name)))
-        stateController.updateSelectionState {
-            val needRemove = it.partsOfSpeech.contains(partOfSpeech)
-            it.copy(
-                partsOfSpeech = if (needRemove) {
-                    it.partsOfSpeech.minus(partOfSpeech)
-                } else {
-                    it.partsOfSpeech.plus(partOfSpeech)
-                }
-            )
-        }
+        stateController.updateSelectionState { it.togglePartOfSpeech(partOfSpeech) }
     }
 
     override fun onPhraseSelectionChanged(phraseType: ChunkType) {
         analytics.send(AnalyticEvent.createActionEvent("Article.phraseSelectionChanged", mapOf("phraseType" to phraseType.name)))
-        stateController.updateSelectionState {
-            val needRemove = it.phrases.contains(phraseType)
-            it.copy(
-                phrases = if (needRemove) {
-                    it.phrases.minus(phraseType)
-                } else {
-                    it.phrases.plus(phraseType)
-                }
-            )
-        }
+        stateController.updateSelectionState { it.togglePhrase(phraseType) }
     }
 
     override fun onDictSelectionChanged(dictPath: String) {
         analytics.send(AnalyticEvent.createActionEvent("Article.dictSelectionChanged"))
-        stateController.updateSelectionState {
-            val needRemove = it.deselectedDicts.contains(dictPath)
-            it.copy(
-                deselectedDicts = if (needRemove) {
-                    it.deselectedDicts.minus(dictPath)
-                } else {
-                    it.deselectedDicts.plus(dictPath)
-                }
-            )
-        }
+        stateController.updateSelectionState { it.toggleDictionary(dictPath) }
     }
 
     override fun onFilterDictSingleWordEntriesChanged() {
         analytics.send(AnalyticEvent.createActionEvent("Article.filterDictSingleWordEntriesChanged"))
-        stateController.updateSelectionState {
-            it.copy(filterDictSingleWordEntries = !it.filterDictSingleWordEntries)
-        }
+        stateController.updateSelectionState { it.toggleFilterDictSingleWords() }
     }
 
     override fun onFirstItemIndexChanged(index: Int) {
@@ -561,4 +498,38 @@ enum class ArticleAnnotationType {
     PART_OF_SPEECH,
     PHRASE,
     DICT
+}
+
+internal fun resolveTextHighlights(
+    sentence: NLPSentence,
+    phrases: List<PhraseSpan>,
+    cards: Map<Pair<String, WordTeacherWord.PartOfSpeech>, Card>,
+    selection: ArticleVM.SelectionState,
+): List<ArticleAnnotation> = buildList {
+    val showCardProgress = selection.cardSetWords && cards.isNotEmpty()
+    if (showCardProgress || selection.partsOfSpeech.isNotEmpty()) {
+        for ((index, span) in sentence.tokenSpans.withIndex()) {
+            val partOfSpeech = sentence.tagEnum(index).toPartOfSpeech()
+            if (showCardProgress) {
+                val term = sentence.lemmaOrToken(index)
+                val card = cards[term to partOfSpeech] ?: cards[term to WordTeacherWord.PartOfSpeech.Undefined]
+                if (card != null) {
+                    add(ArticleAnnotation.LearnProgress(span.start, span.end, card.progress.currentLevel))
+                }
+            }
+            if (partOfSpeech in selection.partsOfSpeech) {
+                add(ArticleAnnotation.PartOfSpeech(span.start, span.end, partOfSpeech))
+            }
+        }
+    }
+
+    for (phrase in phrases) {
+        if (phrase.type in selection.phrases) {
+            add(ArticleAnnotation.Phrase(
+                sentence.tokenSpans[phrase.start].start,
+                sentence.tokenSpans[phrase.end - 1].end,
+                phrase.type,
+            ))
+        }
+    }
 }

@@ -1,16 +1,24 @@
 package com.aglushkov.wordteacher.shared
 
 import com.aglushkov.wordteacher.shared.R
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleAnnotation
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
 import com.aglushkov.wordteacher.shared.features.article.vm.DictAnnotationResolver
 import com.aglushkov.wordteacher.shared.features.book.BookAnnotationProcessor
 import com.aglushkov.wordteacher.shared.model.BookBlock
 import com.aglushkov.wordteacher.shared.model.BookChunk
 import com.aglushkov.wordteacher.shared.model.BookStyle
+import com.aglushkov.wordteacher.shared.model.Card
+import com.aglushkov.wordteacher.shared.model.CardProgress
+import com.aglushkov.wordteacher.shared.model.WordTeacherWord.PartOfSpeech
+import com.aglushkov.wordteacher.shared.model.nlp.ChunkType
 import com.aglushkov.wordteacher.shared.model.nlp.NLPCore
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentenceProcessor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
@@ -75,11 +83,64 @@ class DictAnnotationResolverTest {
             listOf(BookBlock(0, right.length, "p", 2, continuedFromPrevious = true)), emptyList(),
         ))
         val processor = BookAnnotationProcessor(nlpCore)
-        val leftMatch = processor.annotate(first, null, second, "en", listOf(dict)).single()
-        val rightMatch = processor.annotate(second, first, null, "en", listOf(dict)).single()
+        val selection = ArticleVM.SelectionState()
+        val leftMatch = processor.annotate(first, null, second, "en", listOf(dict), emptyMap(), selection)
+            .dictionaryMatches.single()
+        val rightMatch = processor.annotate(second, first, null, "en", listOf(dict), emptyMap(), selection)
+            .dictionaryMatches.single()
         assertEquals("pick up", leftMatch.word)
         assertEquals("picked ", left.substring(leftMatch.start, leftMatch.end))
         assertEquals("up", right.substring(rightMatch.start, rightMatch.end))
+    }
+
+    @Test
+    fun bookHighlightingSelectionsApplyWithAndWithoutDictionaries() = runBlocking {
+        val dict = createFakeDict(buildDictContent {
+            addTerm("pick up", listOf("to lift"))
+            addTerm("parcel", listOf("a package"))
+        })
+        val text = "I picked up the parcel."
+        val chunk = BookChunk(1, 0, text, BookStyle(listOf(BookBlock(0, text.length, "p", 2)), emptyList()))
+        val date = Instant.fromEpochMilliseconds(0)
+        val card = Card(
+            remoteId = "",
+            creationDate = date,
+            modificationDate = date,
+            term = "parcel",
+            definitions = emptyList(),
+            definitionTermSpans = emptyList(),
+            partOfSpeech = PartOfSpeech.Undefined,
+            examples = emptyList(),
+            exampleTermSpans = emptyList(),
+            progress = CardProgress(currentLevel = 3),
+            needToUpdateDefinitionSpans = false,
+            needToUpdateExampleSpans = false,
+            creationId = "parcel",
+        )
+        val cards = mapOf((card.term to card.partOfSpeech) to card)
+        val processor = BookAnnotationProcessor(nlpCore)
+        val selection = ArticleVM.SelectionState()
+
+        val phrasesOnly = processor.annotate(chunk, null, null, "en", listOf(dict), cards, selection)
+        assertEquals(listOf("pick up"), phrasesOnly.dictionaryMatches.map { it.word })
+        val withSingleWords = processor.annotate(
+            chunk, null, null, "en", listOf(dict), cards, selection.toggleFilterDictSingleWords(),
+        )
+        assertEquals(setOf("pick up", "parcel"), withSingleWords.dictionaryMatches.map { it.word }.toSet())
+
+        val textSelection = selection.toggleDictionary(dict.path.name)
+            .togglePhrase(ChunkType.NP).togglePartOfSpeech(PartOfSpeech.Noun)
+        val textHighlights = processor.annotate(chunk, null, null, "en", listOf(dict), cards, textSelection)
+        assertTrue(textHighlights.dictionaryMatches.isEmpty())
+        val progress = textHighlights.highlights.single { it.annotation is ArticleAnnotation.LearnProgress }
+        assertEquals("parcel", text.substring(progress.start, progress.end))
+        assertEquals(3, (progress.annotation as ArticleAnnotation.LearnProgress).learnLevel)
+        assertTrue(textHighlights.highlights.any { it.annotation is ArticleAnnotation.Phrase })
+        assertTrue(textHighlights.highlights.any { it.annotation is ArticleAnnotation.PartOfSpeech })
+
+        val disabled = textSelection.toggleCardSetWords().togglePhrase(ChunkType.NP).togglePartOfSpeech(PartOfSpeech.Noun)
+        val noHighlights = processor.annotate(chunk, null, null, "en", listOf(dict), cards, disabled)
+        assertTrue(noHighlights.highlights.isEmpty())
     }
 
     @Test

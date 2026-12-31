@@ -218,7 +218,6 @@
     <string name="book_reader_options">Reading options</string>
     <string name="book_larger_text">Larger text</string>
     <string name="book_smaller_text">Smaller text</string>
-    <string name="book_highlight_phrases">Highlight dictionary phrases</string>
     <string name="book_mark_finished">Mark as finished</string>
     <string name="book_mark_unfinished">Mark as unfinished</string>
     <string name="book_unavailable">This book is unavailable.</string>
