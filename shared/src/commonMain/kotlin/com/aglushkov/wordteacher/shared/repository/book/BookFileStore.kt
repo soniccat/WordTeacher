@@ -94,8 +94,8 @@ internal class BookFileStore(private val fs: FileSystem, root: Path) {
         fs.deleteRecursively(staging / key)
     }
 
-    fun removeOrphans(referencedKeys: Set<String>) {
-        fs.listOrNull(staging).orEmpty().filter { keyPattern.matches(it.name) }
+    fun removeOrphans(referencedKeys: Set<String>, stagedPageKey: String?) {
+        fs.listOrNull(staging).orEmpty().filter { keyPattern.matches(it.name) && it.name != stagedPageKey }
             .forEach { fs.deleteRecursively(it) }
         fs.listOrNull(library).orEmpty().filter { keyPattern.matches(it.name) && it.name !in referencedKeys }
             .forEach { fs.deleteRecursively(it) }

@@ -44,6 +44,7 @@ internal fun SharedBookImportUI(
     onRetry: () -> Unit,
     onRetryWithEncoding: (BookTextEncoding) -> Unit,
     onDownload: (BookDownloadLink) -> Unit,
+    onImportHtml: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val page = state.data() as? BookUrlImportResult.WebPage
@@ -55,7 +56,12 @@ internal fun SharedBookImportUI(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (page != null) {
-                DownloadList(page.downloads, onDownload, Modifier.weight(1f, fill = false))
+                if (page.downloads.isNotEmpty()) {
+                    DownloadList(page.downloads, onDownload, Modifier.weight(1f, fill = false))
+                }
+                OutlinedButton(onClick = onImportHtml, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(Res.string.book_import_html))
+                }
             } else {
                 BookImportStatus(state, onRetryWithEncoding, checking = state.progress() < 0.35f)
             }

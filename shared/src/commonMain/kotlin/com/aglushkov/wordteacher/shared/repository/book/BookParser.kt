@@ -22,12 +22,13 @@ sealed interface BookImportSource {
         val url: String,
         val suggestedName: String? = null,
         val suggestedContentType: String? = null,
+        val stagedId: String? = null,
     ) : BookImportSource
 }
 
 sealed interface BookUrlImportResult {
     data class Imported(val bookId: Long) : BookUrlImportResult
-    data class WebPage(val downloads: List<BookDownloadLink>) : BookUrlImportResult
+    data class WebPage(val downloads: List<BookDownloadLink>, val stagedId: String) : BookUrlImportResult
 }
 
 data class BookDownloadLink(
@@ -43,7 +44,7 @@ enum class BookTextEncoding(val charsetName: String) {
 }
 
 internal fun interface BookDownloadDiscovery {
-    fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>?
+    fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>
 }
 
 class BookImportException(
@@ -72,7 +73,11 @@ internal data class BookSourceHints(
     val originalName: String? = null,
 )
 
-internal data class BookParseOptions(val fallbackTitle: String, val charsetName: String?)
+internal data class BookParseOptions(
+    val fallbackTitle: String,
+    val charsetName: String?,
+    val sourceUrl: String? = null,
+)
 
 internal interface BookParser {
     suspend fun parse(path: Path, options: BookParseOptions, sink: BookImportSink): String?

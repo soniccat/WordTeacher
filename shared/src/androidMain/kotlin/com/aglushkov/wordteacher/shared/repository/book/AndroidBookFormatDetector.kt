@@ -10,15 +10,15 @@ internal class AndroidBookFormatDetector : BookFormatDetector {
         if (isBookZip(path)) return detectArchive(path)
         if (path.toFile().inputStream().use(::hasFb2Root)) return BookFormat.FB2
         val mime = bookMime(hints.contentType)
-        val format = textBookFormat(hints.displayName, null) ?: textBookFormat(hints.originalName, null)
-            ?: textBookFormat(null, mime.takeIf { it in MARKDOWN_MIME_TYPES })
+        val named = textBookFormat(hints.displayName, null) ?: textBookFormat(hints.originalName, null)
+        if (!hints.isDownload && named != null) return named
+        if (mime in BOOK_HTML_MIME_TYPES || bookMime(hints.suggestedContentType) in BOOK_HTML_MIME_TYPES ||
+            htmlBookName(hints.displayName) || htmlBookName(hints.originalName) ||
+            (mime !in MARKDOWN_MIME_TYPES && hasHtmlStart(path))
+        ) return BookFormat.HTML
+        return named ?: textBookFormat(null, mime.takeIf { it in MARKDOWN_MIME_TYPES })
             ?: textBookFormat(null, hints.suggestedContentType) ?: textBookFormat(null, mime)
-        if (format != null) {
-            val isWebPage = hints.isDownload && (mime in BOOK_HTML_MIME_TYPES ||
-                (mime !in MARKDOWN_MIME_TYPES && hasHtmlStart(path)))
-            if (!isWebPage) return format
-        }
-        unsupportedBook("Expected an EPUB, FictionBook 2, plain text, or Markdown book")
+            ?: unsupportedBook("Expected an EPUB, FictionBook 2, plain text, Markdown, or HTML book")
     }
 
     private fun detectArchive(path: Path): BookFormat {
@@ -57,14 +57,5 @@ internal fun bookMime(contentType: String?) = contentType?.substringBefore(';')?
 internal val BOOK_HTML_MIME_TYPES = setOf("text/html", "application/xhtml+xml")
 private val MARKDOWN_MIME_TYPES = setOf("text/markdown", "text/x-markdown")
 
-internal fun hasHtmlStart(path: Path): Boolean = try {
-    textBookReader(path, null).use {
-        val prefix = CharArray(4096)
-        val count = it.read(prefix)
-        count > 0 && HTML_START.containsMatchIn(String(prefix, 0, count).trimStart())
-    }
-} catch (_: java.nio.charset.CharacterCodingException) {
-    false
-}
-
-private val HTML_START = Regex("""^(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)""", RegexOption.IGNORE_CASE)
+internal fun htmlBookName(name: String?): Boolean =
+    name?.substringAfterLast('.', "")?.lowercase() in setOf("html", "htm", "xhtml")

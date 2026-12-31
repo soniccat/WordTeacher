@@ -22,6 +22,7 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
             BookFormat.FB2 to Fb2BookParser(),
             BookFormat.TXT to PlainTextBookParser(),
             BookFormat.MARKDOWN to MarkdownBookParser(),
+            BookFormat.HTML to HtmlBookParser(),
         ),
         BookUrlLoader(HttpClient(OkHttp) {
             install(HttpTimeout) {

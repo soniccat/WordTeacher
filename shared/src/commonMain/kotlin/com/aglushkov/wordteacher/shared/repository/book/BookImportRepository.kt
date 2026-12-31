@@ -12,6 +12,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,24 @@ class BookImportRepository internal constructor(
     private val downloadDiscovery: BookDownloadDiscovery,
 ) {
     private val books = database.books
+    private var stagedPage: StagedPage? = null
+
+    private data class StagedPage(
+        val key: String, val url: String, val hash: String, val response: BookDownloadResponse,
+    )
+
+    suspend fun discardSharedPage(stagedId: String) = withContext(NonCancellable + Dispatchers.IO) {
+        files.mutationLock.withLock {
+            if (stagedPage?.key == stagedId) {
+                stagedPage = null
+                try {
+                    files.discardStage(stagedId)
+                } catch (_: IOException) {
+                    Logger.e("Could not clean up the staged HTML page", "BookImportRepository")
+                }
+            }
+        }
+    }
 
     fun import(source: BookImportSource, encoding: BookTextEncoding? = null): Flow<Resource<Long>> = runImport { progress ->
         (importLocked(source, discoverDownloads = false, encoding, progress) as BookUrlImportResult.Imported).bookId
@@ -77,13 +96,16 @@ class BookImportRepository internal constructor(
                 Logger.e("Could not clean up book ${row.id}", "BookImportRepository")
             }
         }
-        files.removeOrphans(books.fileKeys().toSet())
+        files.removeOrphans(books.fileKeys().toSet(), stagedPage?.key)
     }
 
     private suspend fun importLocked(
         source: BookImportSource, discoverDownloads: Boolean, encoding: BookTextEncoding?, progress: suspend (Float) -> Unit,
     ): BookUrlImportResult {
-        val key = files.createStage()
+        val url = source as? BookImportSource.Url
+        val preview = url?.let { stagedPage?.takeIf { page -> page.key == it.stagedId && page.url == it.url } }
+        val key = preview?.key ?: files.createStage()
+        if (preview != null) stagedPage = null
         var pendingId: Long? = null
         try {
             val path = files.stagedSource(key)
@@ -108,26 +130,29 @@ class BookImportRepository internal constructor(
                 is BookImportSource.Url -> {
                     sourceKind = BookSourceKind.URL
                     sourceLabel = source.url
-                    sourceHash = files.writeSource(path) { output ->
-                        download = urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
+                    if (preview != null) {
+                        sourceHash = preview.hash
+                        download = preview.response
+                    } else {
+                        sourceHash = files.writeSource(path) { output ->
+                            download = urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
+                        }
                     }
                 }
             }
             val file = source as? BookImportSource.File
-            val url = source as? BookImportSource.Url
             val displayName = (file?.displayName ?: download?.attachmentName ?: url?.suggestedName ?: download?.displayName)
                 ?.substringAfterLast('/')?.substringAfterLast('\\')
             val originalName = url?.url?.let { Url(it).segments.lastOrNull() }
             val hints = BookSourceHints(displayName, file?.contentType ?: download?.contentType,
                 download != null, url?.suggestedContentType, originalName)
-            val format = try {
-                detector.detect(path, hints)
-            } catch (error: BookImportException) {
-                val response = download
-                if (!discoverDownloads || response == null || error.reason != BookImportException.Reason.UNSUPPORTED_FORMAT) throw error
-                val links = downloadDiscovery.find(path, response.url, response.contentType) ?: throw error
-                files.discardStage(key)
-                return BookUrlImportResult.WebPage(links)
+            val format = detector.detect(path, hints)
+            val response = download
+            if (discoverDownloads && format == BookFormat.HTML && response != null && url != null) {
+                val links = downloadDiscovery.find(path, response.url, response.contentType)
+                stagedPage?.let { files.discardStage(it.key) }
+                stagedPage = StagedPage(key, url.url, sourceHash, response)
+                return BookUrlImportResult.WebPage(links, key)
             }
             val isText = format == BookFormat.TXT || format == BookFormat.MARKDOWN
             val fingerprint = if (isText) "${format.name}:$sourceHash" else sourceHash
@@ -151,7 +176,7 @@ class BookImportRepository internal constructor(
             val charsetName = encoding?.charsetName ?: hints.contentType?.let {
                 runCatching { ContentType.parse(it).parameter("charset") }.getOrNull()
             }
-            val cover = parser.parse(path, BookParseOptions(fallbackTitle, charsetName), sink)
+            val cover = parser.parse(path, BookParseOptions(fallbackTitle, charsetName, response?.url), sink)
             sink.finish()
             currentCoroutineContext().ensureActive()
             files.promote(key)

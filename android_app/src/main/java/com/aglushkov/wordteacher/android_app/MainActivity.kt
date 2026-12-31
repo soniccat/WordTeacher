@@ -410,6 +410,7 @@ class MainActivity : AppCompatActivity(), Router {
                             bookPicker.launch(arrayOf(
                                 "application/epub+zip", "application/x-fictionbook+xml", "application/fb2+xml",
                                 "text/plain", "text/markdown", "text/x-markdown",
+                                "text/html", "application/xhtml+xml",
                                 "application/octet-stream", "application/zip", "*/*",
                             ))
                         },

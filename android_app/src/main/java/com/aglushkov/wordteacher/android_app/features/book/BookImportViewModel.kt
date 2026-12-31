@@ -22,6 +22,7 @@ import com.aglushkov.wordteacher.shared.repository.book.BookTextEncoding
 import com.aglushkov.wordteacher.shared.repository.book.BookUrlImportResult
 import com.aglushkov.wordteacher.shared.repository.book.bookImportSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,7 +87,18 @@ internal class BookImportViewModel(
         savedStateHandle[SHOW_ARTICLE] = true
     }
 
+    fun importHtmlPage() {
+        val page = status.value.data() as? BookUrlImportResult.WebPage ?: return
+        val url = savedStateHandle.get<String>(SHARED_URL) ?: return
+        savedStateHandle[STAGED_PAGE] = page.stagedId
+        savedStateHandle.remove<String>(DOWNLOAD_NAME)
+        savedStateHandle.remove<String>(DOWNLOAD_TYPE)
+        begin(Kind.DOWNLOAD, url)
+    }
+
     fun download(link: BookDownloadLink) {
+        discardHtmlPage()
+        savedStateHandle.remove<String>(STAGED_PAGE)
         savedStateHandle[DOWNLOAD_NAME] = link.suggestedName
         savedStateHandle[DOWNLOAD_TYPE] = link.suggestedContentType
         begin(Kind.DOWNLOAD, link.url)
@@ -123,7 +135,8 @@ internal class BookImportViewModel(
                     }
                     Kind.SHARED_URL -> repository.importSharedUrl(source, encoding)
                     Kind.DOWNLOAD -> {
-                        val download = BookImportSource.Url(source, savedStateHandle[DOWNLOAD_NAME], savedStateHandle[DOWNLOAD_TYPE])
+                        val download = BookImportSource.Url(source, savedStateHandle[DOWNLOAD_NAME],
+                            savedStateHandle[DOWNLOAD_TYPE], savedStateHandle[STAGED_PAGE])
                         repository.import(download, encoding)
                             .map { result -> result.map<BookUrlImportResult> { it?.let(BookUrlImportResult::Imported) } }
                     }
@@ -149,8 +162,15 @@ internal class BookImportViewModel(
         }
     }
 
+    private fun discardHtmlPage() {
+        val stagedId = (status.value.data() as? BookUrlImportResult.WebPage)?.stagedId
+            ?: savedStateHandle.get<String>(STAGED_PAGE) ?: return
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) { repository.discardSharedPage(stagedId) }
+    }
+
     fun clear() {
         job?.cancel()
+        discardHtmlPage()
         job = null
         savedStateHandle.remove<String>(KIND)
         savedStateHandle.remove<String>(SOURCE)
@@ -158,6 +178,7 @@ internal class BookImportViewModel(
         savedStateHandle.remove<String>(ENCODING)
         savedStateHandle.remove<String>(DOWNLOAD_NAME)
         savedStateHandle.remove<String>(DOWNLOAD_TYPE)
+        savedStateHandle.remove<String>(STAGED_PAGE)
         releaseGrant()
         status.value = Resource.Uninitialized()
     }
@@ -171,12 +192,16 @@ internal class BookImportViewModel(
         }
     }
 
-    override fun onCleared() = releaseGrant()
+    override fun onCleared() {
+        discardHtmlPage()
+        releaseGrant()
+    }
 
     private companion object {
         const val KIND = "epubImportKind"
         const val SOURCE = "epubImportSource"
         const val ENCODING = "bookImportEncoding"
+        const val STAGED_PAGE = "bookStagedPage"
         const val DOWNLOAD_NAME = "bookDownloadName"
         const val DOWNLOAD_TYPE = "bookDownloadType"
         const val OWNED_GRANT = "epubImportGrant"

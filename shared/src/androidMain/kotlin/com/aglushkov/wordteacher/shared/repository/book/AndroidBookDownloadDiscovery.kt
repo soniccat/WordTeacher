@@ -9,9 +9,7 @@ import java.net.URI
 import java.nio.charset.Charset
 
 internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) : BookDownloadDiscovery {
-    override fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>? {
-        val mime = bookMime(contentType)
-        if (mime !in BOOK_HTML_MIME_TYPES && !hasHtmlStart(path)) return null
+    override fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink> {
         val markup = fileSystem.source(path).buffer().use {
             it.readByteArray(minOf(fileSystem.metadata(path).size ?: 0L, 512L * 1024))
         }
@@ -29,9 +27,13 @@ internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) 
             }
             if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.host == null || uri.userInfo != null) return@mapNotNull null
             val mimeType = bookMime(element.attr("type"))
-            val textName = element.attr("download").takeIf { textBookFormat(it, null) != null }
-                ?: uri.path?.substringAfterLast('/')?.takeIf { textBookFormat(it, null) != null }
-            val textType = mimeType?.takeIf { textBookFormat(null, it) != null }
+            val offeredDownload = element.hasAttr("download") || element.normalName() == "link"
+            fun supportedName(name: String) = textBookFormat(name, null) != null || (offeredDownload && htmlBookName(name))
+            val textName = element.attr("download").takeIf(::supportedName)
+                ?: uri.path?.substringAfterLast('/')?.takeIf(::supportedName)
+            val textType = mimeType?.takeIf {
+                textBookFormat(null, it) != null || (offeredDownload && it in BOOK_HTML_MIME_TYPES)
+            }
             if (mimeType !in BOOK_MIME_TYPES && textType == null && textName == null && !isBookName(element.attr("download")) &&
                 !isBookName(uri.path.orEmpty())
             ) return@mapNotNull null

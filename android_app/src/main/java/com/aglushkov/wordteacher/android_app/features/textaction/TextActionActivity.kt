@@ -174,8 +174,7 @@ class TextActionActivity: AppCompatActivity() {
                         bookImport.clear()
                         openBook(result.bookId)
                     }
-                    is BookUrlImportResult.WebPage -> if (result.downloads.isEmpty()) bookImport.addArticle()
-                    null -> Unit
+                    is BookUrlImportResult.WebPage, null -> Unit
                 }
             }
         }
@@ -191,7 +190,7 @@ class TextActionActivity: AppCompatActivity() {
                 ) {
                     if (sharedBookUrl != null && !showArticle) {
                         SharedBookImportUI(importState, bookImport::addArticle, bookImport::retry,
-                            bookImport::retryWithEncoding, bookImport::download) {
+                            bookImport::retryWithEncoding, bookImport::download, bookImport::importHtmlPage) {
                             bookImport.clear()
                             finish()
                         }

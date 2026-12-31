@@ -513,6 +513,126 @@ class BookImportTest {
     }
 
     @Test
+    fun importsStandaloneHtmlExtensionsAndPreservesLegacyEncodingAndStyles() = runBlocking {
+        val (repositories, _) = setup()
+        for (extension in listOf("html", "HTM", "xhtml")) {
+            val xhtml = extension == "xhtml"
+            val namespace = if (xhtml) " xmlns=\"http://www.w3.org/1999/xhtml\"" else ""
+            val script = if (xhtml) "<script />" else ""
+            val bytes = """
+                <?xml version="1.0" encoding="windows-1251"?>
+                <html$namespace xml:lang="ru" dir="rtl">
+                  <head><title>Книга $extension</title><meta name="author" content="Автор" />
+                    <style>.chapter > p { text-align: center; }</style>
+                  </head>
+                  <body><div class="chapter"><h1 id="chapter">Глава</h1>
+                    $script
+                    <p><em>Привет</em> <a href="#chapter">назад</a></p>
+                    <img src="local.png" alt="Рисунок" />
+                    <script>discarded()</script>
+                  </div></body>
+                </html>
+            """.trimIndent().toByteArray(Charset.forName("windows-1251"))
+            val id = loaded(repositories.imports.import(file(bytes, "book.$extension")).last())
+            val book = assertNotNull(repositories.books.open(id))
+            assertEquals(BookFormat.HTML, book.format)
+            assertEquals("Книга $extension", book.metadata.title)
+            assertEquals(listOf("Автор"), book.metadata.authors)
+            assertEquals("ru", book.metadata.language)
+            assertEquals(BookNavigationProvenance.HEADING, book.navigation.single().provenance)
+            val section = book.sections.single()
+            assertEquals(1, section.stylesheetAssetIds.size)
+            val chunks = repositories.books.loadChunks(id, section.id, 0, section.chunkCount.toInt())
+            assertTrue(chunks.any { "Привет назад" in it.text })
+            assertFalse(chunks.any { "discarded" in it.text })
+            assertTrue(chunks.flatMap { it.style.blocks }.any { it.styles["text-align"] == "center" })
+            val spans = chunks.flatMap { it.style.spans }
+            assertTrue(spans.any { it.tag == "em" })
+            assertEquals("Рисунок", spans.single { it.tag == "img" }.attributes["alt"])
+            val target = assertNotNull(spans.single { it.link != null }.link?.target)
+            assertEquals(book.navigation.single().locator, repositories.books.resolve(id, target))
+        }
+    }
+
+    @Test
+    fun streamsWrappedHtmlWithNestedContentsAndEmbeddedImage() = runBlocking {
+        val (repositories, _) = setup()
+        val longRun = "x".repeat(HTML_TREE_BYTES.toInt()) + "🙂"
+        val svg = ("""<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1">""" +
+            " ".repeat(768 * 1024) + "</svg>").encodeToByteArray()
+        val pixels = Base64.getEncoder().encodeToString(svg)
+        val bytes = """
+            <!doctype html><html lang="en"><head><title>Whole book</title></head><body>
+              <nav role="doc-toc"><ol><li><a href="#start">Start</a>
+                <ol><li><a href="#chapter%20two">Continue</a></li><li><a href="#missing">Missing</a></li></ol>
+              </li></ol></nav>
+              <main><div><h1 id="start">Start</h1><p><strong>$longRun</strong></p>
+                <img alt="Embedded artwork" src="data:image/svg+xml;base64,$pixels" />
+                <a name="chapter two"></a><h2>Second chapter</h2><p id="end">Finished.</p>
+              </div></main>
+            </body></html>
+        """.trimIndent().encodeToByteArray()
+        val id = loaded(repositories.imports.import(file(bytes, "whole.html")).last())
+        val book = assertNotNull(repositories.books.open(id))
+        val outline = book.navigation
+        assertEquals(listOf("Start", "Continue", "Missing"), outline.map { it.label })
+        assertEquals(outline.first().id, outline[1].parentId)
+        assertNull(outline.last().locator)
+        val secondChapter = assertNotNull(outline[1].locator)
+        assertTrue(secondChapter.chunkIndex > 100)
+        val section = book.sections.single()
+        val chunks = (0L until section.chunkCount step 16).flatMap {
+            repositories.books.loadChunks(id, section.id, it, 16)
+        }
+        assertTrue(chunks.all { it.text.length <= MAX_BOOK_CHUNK_LENGTH })
+        val strongText = chunks.flatMap { chunk ->
+            chunk.style.spans.filter { it.tag == "strong" }.map { chunk.text.substring(it.start, it.end) }
+        }.joinToString("")
+        assertEquals(longRun, strongText)
+        val image = chunks.flatMap { it.style.spans }.single { it.tag == "img" }
+        val asset = assertNotNull(repositories.books.asset(id, assertNotNull(image.attributes["assetId"])))
+        assertEquals(svg.size.toLong(), asset.byteCount)
+        val targetText = chunks[secondChapter.chunkIndex.toInt()].text.substring(secondChapter.utf16Offset)
+        assertTrue(targetText.startsWith("Second chapter"))
+    }
+
+    @Test
+    fun importsSharedHtmlFromStageAndResolvesRelativeLinksAgainstTheFinalUrl() = runBlocking<Unit> {
+        val (repositories, _) = setup()
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/share") { exchange ->
+            exchange.responseHeaders.add("Location", "/books/edition")
+            exchange.sendResponseHeaders(302, -1)
+            exchange.close()
+        }
+        server.createContext("/books/edition") { exchange ->
+            requests.incrementAndGet()
+            val page = """<!doctype html><html><body><h1>Book</h1><a href="reference">Reference</a>
+                <a download="other.epub" href="download">EPUB edition</a></body></html>""".encodeToByteArray()
+            exchange.responseHeaders.add("Content-Type", "application/octet-stream")
+            exchange.sendResponseHeaders(200, page.size.toLong())
+            exchange.responseBody.use { it.write(page) }
+        }
+        server.start()
+        try {
+            val base = "http://127.0.0.1:" + server.address.port
+            val url = "$base/share"
+            val page = loaded(repositories.imports.importSharedUrl(url).last()) as BookUrlImportResult.WebPage
+            assertEquals(listOf("EPUB edition"), page.downloads.map { it.label })
+            val id = loaded(repositories.imports.import(BookImportSource.Url(url, stagedId = page.stagedId)).last())
+            assertEquals(1, requests.get())
+            val book = assertNotNull(repositories.books.open(id))
+            assertEquals(BookFormat.HTML, book.format)
+            val section = book.sections.single()
+            val chunk = repositories.books.loadChunks(id, section.id, 0, 1).first()
+            assertTrue(chunk.style.spans.any { it.link?.externalUrl == "$base/books/reference" })
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun rejectsInvalidFb2AndLeavesNoPendingBooks() = runBlocking<Unit> {
         val (repositories, database) = setup()
         val fb2 = """<FictionBook xmlns="$FB2_NAMESPACE"><body><section><p>Book</p></section></body></FictionBook>"""
