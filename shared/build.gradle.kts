@@ -112,6 +112,7 @@ kotlin {
                 api(libs.ktorOkHttp)
                 api(libs.exoplayer)
                 api(libs.exoplayerDatabase)
+                implementation(libs.exoplayerUi)
                 api(libs.androidx.ui.tooling)
             }
         }

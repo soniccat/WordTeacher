@@ -118,6 +118,9 @@
     <string name="articles_error">Something went wrong :(</string>
     <string name="article_image_unavailable">Image unavailable</string>
     <string name="article_image_network_unavailable">Network unavailable</string>
+    <string name="article_video_play">Play video</string>
+    <string name="article_video_open">Open video</string>
+    <string name="article_video_unavailable">Video unavailable</string>
     <string name="article_error">Something went wrong :(</string>
     <string name="article_empty">There's an empty article</string>
     <string name="article_side_sheet_title">Text highlighting settings</string>

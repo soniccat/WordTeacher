@@ -12,6 +12,7 @@ import com.aglushkov.wordteacher.shared.model.InlineSpan
 import com.aglushkov.wordteacher.shared.model.LineBreak
 import com.aglushkov.wordteacher.shared.model.LinkSpan
 import com.aglushkov.wordteacher.shared.model.Paragraph
+import com.aglushkov.wordteacher.shared.model.VideoAnchor
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSpan
 import com.aglushkov.wordteacher.shared.model.nlp.SentenceSpan
 
@@ -83,23 +84,26 @@ internal fun ArticleDraft.projectSentences(
 
     val lineBreaks = mutableListOf<LineBreak>()
     val images = mutableListOf<ImageAnchor>()
+    val videos = mutableListOf<VideoAnchor>()
     for (anchor in anchors) {
         val position = normalized.offset(anchor.offset)
         val index = sentenceSpans.firstEndingAfter(position).coerceAtMost(sentenceSpans.lastIndex)
         val sentence = sentenceSpans.getOrNull(index)
         val local = sentence?.let { (position - it.start).coerceIn(0, it.length) } ?: 0
         val sentenceIndex = index.takeIf { sentence != null }
-        if (anchor.image == null) {
-            val hasNewline = sentence != null && position in sentence.start until sentence.end && prose[position] == '\n'
-            lineBreaks += LineBreak(sentenceIndex, local, anchor.blockId, anchor.order, hasNewline)
-        } else {
-            images += ImageAnchor(sentenceIndex, local, anchor.blockId, anchor.order, anchor.image)
+        when {
+            anchor.image != null -> images += ImageAnchor(sentenceIndex, local, anchor.blockId, anchor.order, anchor.image)
+            anchor.video != null -> videos += VideoAnchor(sentenceIndex, local, anchor.blockId, anchor.order, anchor.video)
+            else -> {
+                val hasNewline = sentence != null && position in sentence.start until sentence.end && prose[position] == '\n'
+                lineBreaks += LineBreak(sentenceIndex, local, anchor.blockId, anchor.order, hasNewline)
+            }
         }
     }
 
     return ProjectedArticle(
         sentenceSpans.map { prose.substring(it.start, it.end) },
-        ArticleStyle(paragraphs, headers, inlineSpans, links, blockSpans, lineBreaks, images),
+        ArticleStyle(paragraphs, headers, inlineSpans, links, blockSpans, lineBreaks, images, videos),
     )
 }
 

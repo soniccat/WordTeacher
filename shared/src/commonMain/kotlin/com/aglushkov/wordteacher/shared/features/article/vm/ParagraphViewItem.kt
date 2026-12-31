@@ -11,6 +11,7 @@ import com.aglushkov.wordteacher.shared.model.InlineSpan
 import com.aglushkov.wordteacher.shared.model.LineBreak
 import com.aglushkov.wordteacher.shared.model.LinkSpan
 import com.aglushkov.wordteacher.shared.model.Paragraph
+import com.aglushkov.wordteacher.shared.model.VideoAnchor
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSentence
 
 internal class ParagraphViewItem(
@@ -34,6 +35,13 @@ internal class ArticleImageViewItem(anchor: ImageAnchor) :
     }
 }
 
+internal class ArticleVideoViewItem(anchor: VideoAnchor) :
+    BaseViewItem<VideoAnchor>(anchor, Type, -1L - anchor.order) {
+    companion object {
+        const val Type = 203
+    }
+}
+
 internal sealed interface ParagraphPart {
     data class Separator(val text: String) : ParagraphPart
     data class Text(val source: ArticleSentenceView, val start: Int, val end: Int) : ParagraphPart
@@ -54,7 +62,7 @@ internal fun Article.readerItems(annotations: List<List<ArticleAnnotation>>): Li
     val inlineSpans = style.inlineSpans.groupBy { it.sentenceIndex }
     val links = style.linkSpans.groupBy { it.sentenceIndex }
     val blocks = style.blockSpans.groupBy { it.sentenceIndex }
-    val anchors = (style.lineBreaks + style.images).groupBy { it.blockId }.toSortedMap()
+    val anchors = (style.lineBreaks + style.images + style.videos).groupBy { it.blockId }.toSortedMap()
     val labelsShown = mutableSetOf<Int>()
     var textRowCount = 0L
     var lastHeader = false
@@ -98,6 +106,11 @@ internal fun Article.readerItems(annotations: List<List<ArticleAnnotation>>): Li
                 is ImageAnchor -> {
                     flush()
                     result += ArticleImageViewItem(anchor)
+                    lastHeader = false
+                }
+                is VideoAnchor -> {
+                    flush()
+                    result += ArticleVideoViewItem(anchor)
                     lastHeader = false
                 }
             }

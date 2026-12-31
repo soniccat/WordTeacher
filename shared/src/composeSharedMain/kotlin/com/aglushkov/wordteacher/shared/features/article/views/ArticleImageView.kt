@@ -44,6 +44,8 @@ internal fun ArticleImageView(
     source: ArticleImage,
     loader: ArticleMediaLoader<ImageBitmap>,
     visible: Boolean,
+    modifier: Modifier = articleMediaModifier(source.width, source.height),
+    showStatus: Boolean = true,
 ) {
     var image by remember(source.url, loader) { mutableStateOf<ImageBitmap?>(null) }
     var failure by remember(source.url, loader) { mutableStateOf<Exception?>(null) }
@@ -65,23 +67,15 @@ internal fun ArticleImageView(
         }
     }
 
-    val ratio = if (source.width != null && source.height != null && source.width > 0 && source.height > 0) {
-        (source.width.toFloat() / source.height).coerceIn(0.55f, 3f)
-    } else {
-        16f / 9f
-    }
     Box(
-        modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = LocalDimensWord.current.articleHorizontalPadding, vertical = 6.dp)
-            .aspectRatio(ratio)
-            .background(MaterialTheme.colors.onSurface.copy(alpha = 0.06f)),
+        modifier = modifier.background(MaterialTheme.colors.onSurface.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = image
         val error = failure
         if (bitmap != null) {
             Image(bitmap, source.alt, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        } else {
+        } else if (showStatus) {
             Column(
                 modifier = Modifier.padding(horizontal = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -104,4 +98,16 @@ internal fun ArticleImageView(
             }
         }
     }
+}
+
+@Composable
+internal fun articleMediaModifier(width: Int?, height: Int?): Modifier {
+    val ratio = if (width != null && height != null && width > 0 && height > 0) {
+        (width.toFloat() / height).coerceIn(0.55f, 3f)
+    } else {
+        16f / 9f
+    }
+    return Modifier.fillMaxWidth()
+        .padding(horizontal = LocalDimensWord.current.articleHorizontalPadding, vertical = 6.dp)
+        .aspectRatio(ratio)
 }

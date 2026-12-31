@@ -1,6 +1,7 @@
 package com.aglushkov.wordteacher.shared.repository.article
 
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleImageViewItem
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVideoViewItem
 import com.aglushkov.wordteacher.shared.features.article.vm.ParagraphPart
 import com.aglushkov.wordteacher.shared.features.article.vm.ParagraphViewItem
 import com.aglushkov.wordteacher.shared.features.article.vm.readerItems
@@ -140,6 +141,47 @@ class ArticleDraftTest {
         val anchor = onlyImage.style.images.single()
         assertEquals(null, anchor.sentenceIndex)
         assertEquals(anchor, (onlyImage.readerRows().single() as ArticleImageViewItem).firstItem())
+    }
+
+    @Test
+    fun keepsVideoInArticleOrderAndResolvesGhostCardPoster() {
+        val parsed = ArticleParser().parse(
+            """<base href="/assets/"><div><p>Before <img src="first.png">
+               <video src="first.mp4" poster="data:image/gif;base64,R0lGODlh" width="1920" height="1080"
+                      style="aspect-ratio: 1920 / 1080; background: transparent url('preview.png') center / cover;">
+                 <source src="javascript:alert(1)"><source src="first.mp4"><source src="second.webm">
+                 Hidden fallback text and <img src="fallback.png">
+               </video> after.</p>
+               <video poster="poster.png"><source src="third.mp4"></video>
+               <video hidden src="hidden.mp4"></video><video src="file:///clip.mp4"><p>Fallback.</p></video></div>""",
+            "https://example.com/post/",
+        )
+        val article = parsed.draft.projectSentences(::detectPeriods)
+        assertEquals(listOf("Before after.", "Fallback."), article.sentences)
+        val (first, second) = article.style.videos
+        assertEquals(listOf("https://example.com/assets/first.mp4", "https://example.com/assets/second.webm"), first.source.urls)
+        assertEquals("https://example.com/assets/preview.png", first.source.posterUrl)
+        assertEquals(1920 to 1080, first.source.width to first.source.height)
+        assertEquals(0 to 6, first.sentenceIndex to first.start)
+        assertEquals(listOf("https://example.com/assets/third.mp4"), second.source.urls)
+        assertEquals("https://example.com/assets/poster.png", second.source.posterUrl)
+        val rows = article.readerRows()
+        assertEquals(
+            listOf(ParagraphViewItem.Type, ArticleImageViewItem.Type, ArticleVideoViewItem.Type,
+                ParagraphViewItem.Type, ArticleVideoViewItem.Type, ParagraphViewItem.Type),
+            rows.map { it.type },
+        )
+        assertEquals(article.style, Json.decodeFromString<ArticleStyle>(Json.encodeToString(article.style)))
+    }
+
+    @Test
+    fun preservesVideoOnlyArticleAcrossDraftSerialization() {
+        val draft = ArticleParser().parseFragment("""<video><source src="https://example.com/video.mp4"></video>""")
+        val restored = Json.decodeFromString<ArticleDraft>(Json.encodeToString(draft))
+        val article = restored.projectSentences { error("A video must never reach the sentence detector") }
+        val anchor = article.style.videos.single()
+        assertEquals(null, anchor.sentenceIndex)
+        assertEquals(anchor, (article.readerRows().single() as ArticleVideoViewItem).firstItem())
     }
 
     @Test

@@ -26,7 +26,7 @@ actual class ArticleParser actual constructor() {
         checkInput(html, checkCancelled)
         val document = Jsoup.parse(html)
         val body = document.body()
-        val sizes = measureContent(body, checkCancelled)
+        val sizes = measureContent(body, document.baseFor(pageUrl), checkCancelled)
         val selected = Selection(document, findMainContent(body, sizes), pageUrl, sizes)
         val result = selected.toArticle(checkCancelled)
         selection = selected
@@ -70,7 +70,7 @@ actual class ArticleParser actual constructor() {
     }
 }
 
-private fun measureContent(body: Element, checkCancelled: () -> Unit): Map<Element, Int> {
+private fun measureContent(body: Element, base: String?, checkCancelled: () -> Unit): Map<Element, Int> {
     val result = mutableMapOf<Element, Int>()
     var nodes = 0
     NodeTraversor.filter(object : NodeFilter {
@@ -86,6 +86,10 @@ private fun measureContent(body: Element, checkCancelled: () -> Unit): Map<Eleme
                     return NodeFilter.FilterResult.SKIP_ENTIRELY
                 }
                 if (node.normalName() == "img" && node.attr("src").isNotBlank()) result[node] = 32
+                if (node.normalName() == "video" && node.videoReferences().any { resolveArticleUrl(base, it) != null }) {
+                    result[node] = 32
+                    return NodeFilter.FilterResult.SKIP_CHILDREN
+                }
             }
             return NodeFilter.FilterResult.CONTINUE
         }
@@ -112,6 +116,9 @@ private fun mapMarkup(root: Element, base: String?, checkCancelled: () -> Unit):
                     val tag = node.normalName()
                     val attributes = node.articleAttributes()
                     if (isHiddenArticleElement(tag, attributes)) return NodeFilter.FilterResult.SKIP_ENTIRELY
+                    if (tag == "video" && mapper.addVideo(attributes, node.videoReferences())) {
+                        return NodeFilter.FilterResult.SKIP_ENTIRELY
+                    }
                     val itemCount = if (tag == "ol" && "reversed" in attributes && "start" !in attributes) {
                         node.children().count { it.normalName() == "li" && !isHiddenArticleElement("li", it.articleAttributes()) }
                     } else {
@@ -134,6 +141,13 @@ private fun mapMarkup(root: Element, base: String?, checkCancelled: () -> Unit):
 
 private fun Element.articleAttributes(): Map<String, String> =
     attributes().associate { it.key.lowercase() to it.value }
+
+private fun Element.videoReferences(): Sequence<String> = sequence {
+    yield(attr("src"))
+    for (child in children()) {
+        if (child.normalName() == "source") yield(child.attr("src"))
+    }
+}
 
 private fun Document.baseFor(pageUrl: String?): String? =
     select("base[href]").firstNotNullOfOrNull { resolveArticleUrl(pageUrl, it.attr("href")) } ?: pageUrl
@@ -159,5 +173,5 @@ private val contentRoots = setOf(
     "main", "article", "p", "h1", "h2", "h3", "h4", "h5", "h6", "pre",
     "figure", "blockquote", "ul", "ol", "table",
 )
-private val contentBlocks = contentRoots + setOf("figcaption", "img")
+private val contentBlocks = contentRoots + setOf("figcaption", "img", "video")
 private val selectableTags = contentRoots + setOf("div", "section", "address")

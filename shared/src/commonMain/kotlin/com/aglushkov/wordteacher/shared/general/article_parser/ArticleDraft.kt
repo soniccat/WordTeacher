@@ -1,6 +1,7 @@
 package com.aglushkov.wordteacher.shared.general.article_parser
 
 import com.aglushkov.wordteacher.shared.model.ArticleImage
+import com.aglushkov.wordteacher.shared.model.ArticleVideo
 import com.aglushkov.wordteacher.shared.model.BlockKind
 import com.aglushkov.wordteacher.shared.model.InlineKind
 import com.aglushkov.wordteacher.shared.model.nlp.NLPSpan
@@ -82,4 +83,5 @@ data class DraftAnchor(
     val blockId: Int,
     val order: Int,
     val image: ArticleImage? = null,
+    val video: ArticleVideo? = null,
 )

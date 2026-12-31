@@ -45,6 +45,7 @@ import com.aglushkov.wordteacher.shared.di.LocalIsDarkTheme
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleAnnotation
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
 import com.aglushkov.wordteacher.shared.features.article.vm.ArticleImageViewItem
+import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVideoViewItem
 import com.aglushkov.wordteacher.shared.features.article.vm.ParagraphPart
 import com.aglushkov.wordteacher.shared.features.article.vm.ParagraphViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
@@ -77,6 +78,7 @@ import com.aglushkov.wordteacher.shared.model.partOfSpeechEnum
 import com.aglushkov.wordteacher.shared.repository.article.ArticleMediaLoader
 import wordteacher.shared.generated.resources.Res
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import org.jetbrains.compose.resources.painterResource
@@ -106,6 +108,13 @@ fun ArticleUI(
     val lazyColumnState = rememberLazyListState(restoredLastFirstVisibleItem)
     val visibleKeys by remember(lazyColumnState) {
         derivedStateOf { lazyColumnState.layoutInfo.visibleItemsInfo.map { it.key }.toSet() }
+    }
+    var playingVideoId by remember(vm) { mutableStateOf<Long?>(null) }
+    playingVideoId?.let { id ->
+        LaunchedEffect(id) {
+            snapshotFlow { id in visibleKeys }.first { !it }
+            if (playingVideoId == id) playingVideoId = null
+        }
     }
 
     LaunchedEffect(lazyColumnState) {
@@ -193,18 +202,30 @@ fun ArticleUI(
                             key = { it.id },
                             contentType = { it.type }
                         ) { item ->
-                            ArticleViewItem(
-                                vm,
-                                item,
-                                mediaLoader,
-                                imageVisible = item is ArticleImageViewItem && item.id in visibleKeys,
-                                onSentenceClick = { sentence, offset ->
-                                    vm.onTextClicked(sentence, offset)
-                                },
-                                onSentenceLongPressed = { sentence, offset ->
-                                    vm.onTextLongPressed(sentence, offset)
-                                },
-                            )
+                            if (item is ArticleVideoViewItem) {
+                                val visible = item.id in visibleKeys
+                                ArticleVideoView(
+                                    source = item.firstItem().source,
+                                    loader = mediaLoader,
+                                    visible = visible,
+                                    playing = visible && playingVideoId == item.id,
+                                    onPlay = { playingVideoId = item.id },
+                                    onClose = { if (playingVideoId == item.id) playingVideoId = null },
+                                )
+                            } else {
+                                ArticleViewItem(
+                                    vm,
+                                    item,
+                                    mediaLoader,
+                                    imageVisible = item is ArticleImageViewItem && item.id in visibleKeys,
+                                    onSentenceClick = { sentence, offset ->
+                                        vm.onTextClicked(sentence, offset)
+                                    },
+                                    onSentenceLongPressed = { sentence, offset ->
+                                        vm.onTextLongPressed(sentence, offset)
+                                    },
+                                )
+                            }
                         }
                     }
                 } else {

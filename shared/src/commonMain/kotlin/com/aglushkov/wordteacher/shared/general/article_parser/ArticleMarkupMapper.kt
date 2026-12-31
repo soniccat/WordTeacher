@@ -1,6 +1,7 @@
 package com.aglushkov.wordteacher.shared.general.article_parser
 
 import com.aglushkov.wordteacher.shared.model.ArticleImage
+import com.aglushkov.wordteacher.shared.model.ArticleVideo
 import com.aglushkov.wordteacher.shared.model.BlockKind
 import com.aglushkov.wordteacher.shared.model.InlineKind
 
@@ -99,6 +100,27 @@ internal class ArticleMarkupMapper(private val resolveUrl: (String) -> String?) 
                 )
             }
         }
+    }
+
+    fun addVideo(attributes: Map<String, String>, references: Sequence<String>): Boolean {
+        val urls = references.mapNotNull(resolveUrl).distinct().toList()
+        if (urls.isEmpty()) return false
+        val poster = attributes["poster"]?.let(resolveUrl)
+            ?: attributes["style"]?.let { style ->
+                backgroundUrl.findAll(style).firstNotNullOfOrNull { match ->
+                    resolveUrl(match.groupValues.drop(1).firstOrNull(String::isNotEmpty).orEmpty())
+                }
+            }
+        anchors += DraftAnchor(
+            text.length, currentBlock().id, anchors.size,
+            video = ArticleVideo(
+                urls = urls,
+                posterUrl = poster,
+                width = attributes.positiveInt("width"),
+                height = attributes.positiveInt("height"),
+            ),
+        )
+        return true
     }
 
     fun text(value: String) {
@@ -200,6 +222,10 @@ private inline fun String.indexOfFirstFrom(start: Int, predicate: (Char) -> Bool
 }
 
 private val hiddenTags = setOf("script", "style", "template", "noscript", "head")
+private val backgroundUrl = Regex(
+    """(?:^|;)\s*background(?:-image)?\s*:[^;]*?\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^\s)]+))\s*\)""",
+    RegexOption.IGNORE_CASE,
+)
 private val headingTags = setOf("h1", "h2", "h3", "h4", "h5", "h6")
 private val blockTags = headingTags + setOf(
     "p", "div", "section", "article", "address", "blockquote", "ul", "ol", "li", "pre",

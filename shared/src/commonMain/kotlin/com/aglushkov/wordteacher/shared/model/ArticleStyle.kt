@@ -13,6 +13,7 @@ data class ArticleStyle (
     @SerialName("blockSpans") val blockSpans: List<BlockSpan> = emptyList(),
     @SerialName("lineBreaks") val lineBreaks: List<LineBreak> = emptyList(),
     @SerialName("images") val images: List<ImageAnchor> = emptyList(),
+    @SerialName("videos") val videos: List<VideoAnchor> = emptyList(),
 )
 
 @Serializable
@@ -108,6 +109,23 @@ data class ImageAnchor(
 data class ArticleImage(
     @SerialName("url") val url: String,
     @SerialName("alt") val alt: String? = null,
+    @SerialName("width") val width: Int? = null,
+    @SerialName("height") val height: Int? = null,
+)
+
+@Serializable
+data class VideoAnchor(
+    @SerialName("sentenceIndex") override val sentenceIndex: Int?,
+    @SerialName("start") override val start: Int,
+    @SerialName("blockId") override val blockId: Int,
+    @SerialName("order") override val order: Int,
+    @SerialName("source") val source: ArticleVideo,
+) : ArticleAnchor
+
+@Serializable
+data class ArticleVideo(
+    @SerialName("urls") val urls: List<String>,
+    @SerialName("posterUrl") val posterUrl: String? = null,
     @SerialName("width") val width: Int? = null,
     @SerialName("height") val height: Int? = null,
 )
