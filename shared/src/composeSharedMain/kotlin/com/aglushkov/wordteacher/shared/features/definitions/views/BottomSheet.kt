@@ -20,6 +20,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.features.definitions.vm.DefinitionsVM
 import kotlinx.coroutines.launch
 
 @ExperimentalMaterialApi
@@ -84,6 +85,27 @@ enum class BottomSheetStates(name: String) {
     Collapsed("Collapsed"),
     Expanded("Expanded"),
     Full("Full"),
+}
+
+@OptIn(ExperimentalMaterialApi::class)
+@Composable
+fun DefinitionBottomSheet(
+    vm: DefinitionsVM,
+    swipeableState: SwipeableState<BottomSheetStates>,
+    heightPx: Int,
+) {
+    if (heightPx <= 0) return
+
+    BottomSheet(
+        swipeableState = swipeableState,
+        anchors = mapOf(
+            heightPx / 2f to BottomSheetStates.Expanded,
+            0f to BottomSheetStates.Full,
+            heightPx.toFloat() to BottomSheetStates.Collapsed,
+        ),
+    ) {
+        DefinitionsUI(vm = vm, withSearchBar = false, contentHeader = { HandleUI() })
+    }
 }
 
 @ExperimentalMaterialApi

@@ -24,7 +24,8 @@ import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.shared.features.book.BookChunkKey
 import com.aglushkov.wordteacher.shared.features.book.BookReaderLocation
 import com.aglushkov.wordteacher.shared.features.book.BookReaderVM
-import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionsUIDialog
+import com.aglushkov.wordteacher.shared.features.definitions.views.BottomSheetStates
+import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionBottomSheet
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.model.Book
 import com.aglushkov.wordteacher.shared.model.BookLocator
@@ -47,13 +48,14 @@ fun BookReaderUI(
     vm: BookReaderVM,
     onBack: () -> Unit,
     openUrl: (String) -> Unit,
-) {
+) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val result by vm.book.collectAsState()
     val location by vm.location.collectAsState()
     val showDefinition by vm.showDefinition.collectAsState()
     val canReturn by vm.canReturn.collectAsState()
     val highlights by vm.highlightPhrases.collectAsState()
-    val sheet = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
+    val outlineSheet = rememberModalBottomSheetState(ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
+    val definitionSheet = rememberSwipeableState(BottomSheetStates.Collapsed)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var menu by remember { mutableStateOf(false) }
@@ -61,16 +63,33 @@ fun BookReaderUI(
     var visiblePosition by remember { mutableStateOf<BookLocator?>(null) }
     val book = result.data()
 
-    BackHandler(sheet.isVisible) { scope.launch { sheet.hide() } }
-    BackHandler(canReturn && !sheet.isVisible && !showDefinition) { vm.returnToText() }
+    val definitionVisible = showDefinition || definitionSheet.currentValue != BottomSheetStates.Collapsed ||
+        definitionSheet.targetValue != BottomSheetStates.Collapsed
+
+    LaunchedEffect(vm, definitionSheet, showDefinition) {
+        if (showDefinition) {
+            if (definitionSheet.currentValue == BottomSheetStates.Collapsed) {
+                // A drag can interrupt opening. Keep observing the settled sheet state.
+                launch { definitionSheet.animateTo(BottomSheetStates.Expanded) }.join()
+            }
+            snapshotFlow { definitionSheet.currentValue }.first { it == BottomSheetStates.Collapsed }
+            vm.closeDefinition()
+        } else if (definitionVisible) {
+            definitionSheet.animateTo(BottomSheetStates.Collapsed)
+        }
+    }
+
+    BackHandler(outlineSheet.isVisible) { scope.launch { outlineSheet.hide() } }
+    BackHandler(!outlineSheet.isVisible && definitionVisible) { vm.closeDefinition() }
+    BackHandler(canReturn && !outlineSheet.isVisible && !definitionVisible) { vm.returnToText() }
 
     ModalBottomSheetLayout(
-        sheetState = sheet,
+        sheetState = outlineSheet,
         sheetContent = {
             if (book != null) {
                 BookOutline(book, visiblePosition) { entry ->
                     entry.locator?.let { vm.goTo(it, entry.target) }
-                    scope.launch { sheet.hide() }
+                    scope.launch { outlineSheet.hide() }
                 }
             } else Spacer(Modifier.height(1.dp))
         },
@@ -88,7 +107,7 @@ fun BookReaderUI(
                     },
                     actions = {
                         if (book != null && location != null) {
-                            IconButton(onClick = { scope.launch { sheet.show() } }) {
+                            IconButton(onClick = { scope.launch { outlineSheet.show() } }) {
                                 Icon(Icons.AutoMirrored.Outlined.List, stringResource(Res.string.book_contents))
                             }
                             Box {
@@ -152,7 +171,7 @@ fun BookReaderUI(
                 }
             }
         }
-        if (showDefinition) DefinitionsUIDialog(vm.definitions)
+        DefinitionBottomSheet(vm.definitions, definitionSheet, constraints.maxHeight)
     }
 }
 

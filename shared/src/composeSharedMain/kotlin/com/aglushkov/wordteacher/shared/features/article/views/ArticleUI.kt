@@ -42,8 +42,7 @@ import com.aglushkov.wordteacher.shared.features.article.vm.ArticleVM
 import com.aglushkov.wordteacher.shared.features.article.vm.ParagraphViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
 import com.aglushkov.wordteacher.shared.features.definitions.views.BottomSheetStates
-import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionsUI
-import com.aglushkov.wordteacher.shared.features.definitions.views.HandleUI
+import com.aglushkov.wordteacher.shared.features.definitions.views.DefinitionBottomSheet
 import com.aglushkov.wordteacher.shared.general.BackHandler
 import com.aglushkov.wordteacher.shared.general.LocalAppTypography
 import com.aglushkov.wordteacher.shared.general.LocalDimens
@@ -365,24 +364,7 @@ private fun ArticleDefinitionBottomSheet(
         }
     }
 
-    com.aglushkov.wordteacher.shared.features.definitions.views.BottomSheet(
-        swipeableState = swipeableState,
-        anchors = mapOf(
-            screenHeight / 2.0f to BottomSheetStates.Expanded,
-            0f to BottomSheetStates.Full,
-            screenHeight.toFloat() to BottomSheetStates.Collapsed
-        ),
-        sheetContent = {
-            DefinitionsUI(
-                vm = vm.definitionsVM,
-                modalModifier = Modifier.fillMaxHeight(),
-                withSearchBar = false,
-                contentHeader = {
-                    HandleUI()
-                }
-            )
-        }
-    )
+    DefinitionBottomSheet(vm.definitionsVM, swipeableState, screenHeight)
 }
 
 @Composable
