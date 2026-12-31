@@ -3,7 +3,7 @@ package com.aglushkov.wordteacher.shared.model
 import kotlinx.serialization.Serializable
 import okio.Path
 
-enum class BookFormat { EPUB }
+enum class BookFormat { EPUB, FB2 }
 
 enum class BookSourceKind { FILE, URL }
 

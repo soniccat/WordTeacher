@@ -33,6 +33,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
+import java.nio.charset.Charset
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -221,6 +223,188 @@ class BookImportTest {
             val error = repositories.imports.import(file(bytes)).last().throwable() as BookImportException
             assertEquals(reason, error.reason)
         }
+    }
+
+    @Test
+    fun importsPlainFb2WithNestedSectionsNotesStylesAndImages() = runBlocking {
+        val (repositories, _) = setup()
+        val longParagraph = "Sample 😀 sentence. ".repeat(6000).trimEnd()
+        val svg = """<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>"""
+        val binary = Base64.getEncoder().encodeToString(svg.toByteArray()).chunked(19).joinToString("\n            ")
+        val bytes = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <FictionBook xmlns="$FB2_NAMESPACE" xmlns:lnk="$FB2_XLINK">
+              <stylesheet type="text/css">style[name="accent"] { color: #123456 } section > subtitle { text-align: center }</stylesheet>
+              <description>
+                <title-info>
+                  <author><first-name>Sample</first-name><last-name>Writer</last-name></author>
+                  <author><nickname>Pen Name</nickname></author>
+                  <book-title>FictionBook fixture</book-title>
+                  <annotation><p>First line.</p><p>Second line.</p></annotation>
+                  <coverpage><image lnk:href="#cover.svg"/></coverpage><lang>en</lang>
+                </title-info>
+                <document-info><id>fb2-fixture</id></document-info>
+                <publish-info><publisher>Sample Press</publisher></publish-info>
+              </description>
+              <body>
+                <title><p>Main book</p></title>
+                <section id="chapter">
+                  <title><p>Chapter <emphasis>one</emphasis></p></title>
+                  <epigraph><p>Epigraph text.</p><text-author>Attribution</text-author></epigraph>
+                  <p>$longParagraph</p>
+                  <section>
+                    <title><p>Nested section</p></title>
+                    <subtitle>Subtitle</subtitle>
+                    <p id="return"><style name="accent">Styled text</style> <a lnk:href="#n1" type="note">Note 1</a></p>
+                    <empty-line/>
+                    <poem><stanza><v><![CDATA[  ]]>Verse one</v><v>Verse two</v></stanza></poem>
+                    <image lnk:href="#cover.svg" alt="Cover illustration"/>
+                    <table><tr><th>Table heading</th><td align="right" colspan="2">Table value</td></tr></table>
+                  </section>
+                </section>
+              </body>
+              <body name="notes">
+                <section id="n1"><title><p>Note heading</p></title><p>Note body <a lnk:href="#return">Back</a></p></section>
+              </body>
+              <binary id="cover.svg" content-type="image/svg+xml">$binary</binary>
+            </FictionBook>
+        """.trimIndent().toByteArray()
+
+        val id = loaded(repositories.imports.import(file(bytes)).last())
+        val repository = repositories.books
+        val book = assertNotNull(repository.open(id))
+        assertEquals(BookFormat.FB2, book.format)
+        assertEquals(BookMetadata("FictionBook fixture", listOf("Sample Writer", "Pen Name"), "en",
+            "Sample Press", "fb2-fixture", "First line. Second line."), book.metadata)
+        assertEquals(listOf("Main book", "notes"), book.sections.map { it.label })
+        assertEquals(listOf(true, false), book.sections.map { it.isLinear })
+        val (main, notes) = book.sections
+        val chunks = repository.loadChunks(id, main.id, 0, 32)
+        assertTrue(chunks.size > 2)
+        assertTrue(chunks.all { it.text.length <= MAX_BOOK_CHUNK_LENGTH })
+        val firstContinuation = chunks.first { it.style.blocks.any { block -> block.continuesInNext } }
+        val longBlock = firstContinuation.style.blocks.last()
+        val restoredParagraph = chunks.flatMap { chunk ->
+            chunk.style.blocks.filter { it.elementId == longBlock.elementId }
+                .map { chunk.text.substring(it.start, it.end) }
+        }.joinToString("")
+        assertEquals(longParagraph, restoredParagraph)
+        assertTrue(chunks.any { chunk -> chunk.style.blocks.any { it.tag == "v" && chunk.text.substring(it.start, it.end) == "  Verse one" } })
+        assertTrue(chunks.any { chunk -> chunk.style.blocks.any { it.tag == "empty-line" } })
+        assertTrue(chunks.any { chunk -> chunk.style.blocks.any { it.tag == "td" && it.styles["text-align"] == "right" } })
+
+        val toc = book.navigation
+        assertEquals(listOf("Chapter one", "Nested section"), toc.map { it.label })
+        assertEquals(toc.first().id, toc.last().parentId)
+        assertEquals("#chapter", toc.first().originalHref)
+        assertTrue(assertNotNull(toc.last().locator).chunkIndex > 0)
+        val returnPoint = assertNotNull(repository.resolve(id, BookTarget(FB2_RESOURCE, "return")))
+        val chunk = chunks.single { it.index == returnPoint.chunkIndex }
+        assertTrue(chunk.text.substring(returnPoint.utf16Offset).startsWith("Styled text Note 1"))
+        assertTrue(chunk.style.spans.any { it.tag == "span" && it.styles["color"] == "#123456" })
+        assertTrue(chunk.style.blocks.any { it.styles["text-align"] == "center" })
+        val link = assertNotNull(chunk.style.spans.firstNotNullOfOrNull { it.link })
+        val note = assertNotNull(repository.resolve(id, assertNotNull(link.target)))
+        assertEquals(notes.id, note.sectionId)
+        val noteChunk = repository.loadChunks(id, notes.id, note.chunkIndex, 1).single()
+        assertTrue(noteChunk.text.substring(note.utf16Offset).startsWith("Note heading"))
+        val backlink = assertNotNull(noteChunk.style.spans.firstNotNullOfOrNull { it.link?.target })
+        assertEquals(returnPoint, repository.resolve(id, backlink))
+
+        val cover = assertNotNull(repository.asset(id, assertNotNull(book.coverAssetId)))
+        assertEquals("image/svg+xml", cover.mimeType)
+        assertEquals(svg, FileSystem.SYSTEM.read(cover.path) { readUtf8() })
+        assertTrue(chunks.any { item -> item.style.spans.any {
+            it.tag == "img" && it.attributes["assetId"] == cover.id && it.attributes["alt"] == "Cover illustration"
+        } })
+        assertNotNull(repository.asset(id, main.stylesheetAssetIds.single()))
+        val progress = BookReadingProgress(returnPoint, book.contentVersion, updatedAt = 123,
+            sourceTarget = BookTarget(FB2_RESOURCE, "return"))
+        assertTrue(repository.saveProgress(id, progress))
+        assertEquals(id, loaded(repositories.imports.import(file(bytes)).last()))
+        assertEquals(progress, repository.open(id)?.progress)
+    }
+
+    @Test
+    fun discoversFb2DownloadsAndImportsAnExtensionlessZipWithLegacyEncoding() = runBlocking<Unit> {
+        val (repositories, _) = setup()
+        val fb2 = """
+            <?xml version="1.0" encoding="windows-1251"?>
+            <fb:FictionBook xmlns:fb="$FB2_NAMESPACE">
+              <fb:description><fb:title-info><fb:book-title>Книга</fb:book-title></fb:title-info></fb:description>
+              <fb:body><fb:section><fb:p>Текст книги.</fb:p></fb:section></fb:body>
+            </fb:FictionBook>
+        """.trimIndent().toByteArray(Charset.forName("windows-1251"))
+        val bytes = zippedBook("books/Книга.FB2" to fb2, "README.txt" to "Fixture".toByteArray())
+        val requests = AtomicInteger()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/landing") { exchange ->
+            val html = """
+                <!doctype html><html><body>
+                    <a href="download?book=one" type="application/x-fictionbook+xml">FB2 edition</a>
+                    <a href="archive.FB2.ZIP?mirror=1">ZIP edition</a>
+                    <a href="unrelated.zip">Unrelated ZIP</a>
+                </body></html>
+            """.trimIndent().toByteArray()
+            exchange.responseHeaders.add("Content-Type", "text/html")
+            exchange.sendResponseHeaders(200, html.size.toLong())
+            exchange.responseBody.use { it.write(html) }
+        }
+        server.createContext("/download") { exchange ->
+            requests.incrementAndGet()
+            exchange.responseHeaders.add("Content-Type", "application/octet-stream")
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val root = "http://127.0.0.1:${server.address.port}"
+            val page = loaded(repositories.imports.importSharedUrl("$root/landing").last()) as BookUrlImportResult.WebPage
+            assertEquals(listOf(BookDownloadLink("$root/download?book=one", "FB2 edition"),
+                BookDownloadLink("$root/archive.FB2.ZIP?mirror=1", "ZIP edition")), page.downloads)
+            val result = loaded(repositories.imports.importSharedUrl(page.downloads.first().url).last())
+                as BookUrlImportResult.Imported
+            assertEquals(1, requests.get())
+            val book = assertNotNull(repositories.books.open(result.bookId))
+            assertEquals(BookFormat.FB2, book.format)
+            assertEquals(BookSourceKind.URL, book.sourceKind)
+            assertEquals("Книга", book.metadata.title)
+            val chunk = repositories.books.loadChunks(book.id, book.sections.single().id, 0, 1).single()
+            assertEquals("Текст книги.", chunk.text)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun rejectsInvalidFb2AndLeavesNoPendingBooks() = runBlocking<Unit> {
+        val (repositories, database) = setup()
+        val fb2 = """<FictionBook xmlns="$FB2_NAMESPACE"><body><section><p>Book</p></section></body></FictionBook>"""
+        val invalid = listOf(
+            fb2.replace(FB2_NAMESPACE, "urn:other").toByteArray() to BookImportException.Reason.UNSUPPORTED_FORMAT,
+            zippedBook("one.fb2" to fb2.toByteArray(), "two.fb2" to fb2.toByteArray()) to BookImportException.Reason.UNSUPPORTED_FORMAT,
+            zippedBook("../outside.fb2" to fb2.toByteArray()) to BookImportException.Reason.CORRUPT,
+            """<!DOCTYPE FictionBook SYSTEM "file:///missing.dtd">$fb2""".toByteArray() to BookImportException.Reason.CORRUPT,
+            fb2.substringBefore("</FictionBook>").toByteArray() to BookImportException.Reason.CORRUPT,
+        )
+        for ((bytes, reason) in invalid) {
+            val error = repositories.imports.import(file(bytes)).last().throwable() as BookImportException
+            assertEquals(reason, error.reason, error.message)
+        }
+        assertTrue(database.books.pending().isEmpty())
+        assertTrue(loaded(repositories.books.summaries.first { it.isLoadedOrError() }).isEmpty())
+    }
+
+    private fun zippedBook(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val output = ByteArrayOutputStream()
+        ZipOutputStream(output).use { zip ->
+            for ((name, bytes) in entries) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+        }
+        return output.toByteArray()
     }
 
     private fun setup(): Pair<AndroidBookRepositories, AppDatabase> {

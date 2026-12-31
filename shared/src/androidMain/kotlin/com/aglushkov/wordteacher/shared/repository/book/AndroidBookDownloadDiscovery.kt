@@ -8,7 +8,7 @@ import org.jsoup.parser.Parser
 import java.net.URI
 import java.nio.charset.Charset
 
-internal class EpubDownloadDiscovery(private val fileSystem: FileSystem) : BookDownloadDiscovery {
+internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) : BookDownloadDiscovery {
     override fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>? {
         val markup = fileSystem.source(path).buffer().use {
             it.readByteArray(minOf(fileSystem.metadata(path).size ?: 0L, 512L * 1024))
@@ -30,9 +30,10 @@ internal class EpubDownloadDiscovery(private val fileSystem: FileSystem) : BookD
                 return@mapNotNull null
             }
             if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.host == null || uri.userInfo != null) return@mapNotNull null
-            val isEpub = element.attr("type").substringBefore(';').trim().equals("application/epub+zip", true) ||
-                element.attr("download").endsWith(".epub", true) || uri.path?.endsWith(".epub", true) == true
-            if (!isEpub) return@mapNotNull null
+            val mimeType = element.attr("type").substringBefore(';').trim().lowercase()
+            if (mimeType !in BOOK_MIME_TYPES && !isBookName(element.attr("download")) &&
+                !isBookName(uri.path.orEmpty())
+            ) return@mapNotNull null
             val label = element.text().ifBlank { element.attr("title") }.ifBlank {
                 uri.path?.substringAfterLast('/').orEmpty()
             }.take(200).ifBlank { checkNotNull(uri.host) }
@@ -41,6 +42,13 @@ internal class EpubDownloadDiscovery(private val fileSystem: FileSystem) : BookD
     }
 
     private companion object {
+        val BOOK_MIME_TYPES = setOf(
+            "application/epub+zip", "application/x-fictionbook+xml", "application/fb2+xml", "application/x-fb2",
+            "application/x-fictionbook",
+        )
+        val BOOK_EXTENSIONS = listOf(".epub", ".fb2", ".fb2.zip")
+        fun isBookName(name: String) = BOOK_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }
+
         val HTML_START = Regex("""^(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)""", RegexOption.IGNORE_CASE)
     }
 }

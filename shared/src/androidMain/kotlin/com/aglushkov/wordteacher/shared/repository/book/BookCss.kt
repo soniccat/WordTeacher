@@ -5,11 +5,12 @@ import org.jsoup.select.Evaluator
 import org.jsoup.select.QueryParser
 
 /** Maps a bounded subset of author styles into inert presentation values. */
-internal class BookCss(stylesheets: List<String>) {
+internal class BookCss(stylesheets: List<String>, namedStyles: Boolean = false) {
     private data class Rule(val selector: Evaluator, val specificity: Int, val values: List<Declaration>)
     private data class Declaration(val name: String, val value: String, val important: Boolean)
 
     private val rules = buildList {
+        val allowedSelector = if (namedStyles) FB2_SELECTOR else SELECTOR
         for (stylesheet in stylesheets) {
             val css = COMMENTS.replace(stylesheet, "")
             for (group in RULE.findAll(css)) {
@@ -19,14 +20,14 @@ internal class BookCss(stylesheets: List<String>) {
                 for (rawSelector in group.groupValues[1].split(',')) {
                     if (size >= MAX_RULES) return@buildList
                     val selector = rawSelector.trim()
-                    if (selector.length > 128 || !SELECTOR.matches(selector)) continue
+                    if (selector.length > 128 || !allowedSelector.matches(selector)) continue
                     val evaluator = try {
                         QueryParser.parse(selector)
                     } catch (_: IllegalArgumentException) {
                         continue
                     }
                     val specificity = selector.count { it == '#' } * 10_000 +
-                        selector.count { it == '.' } * 100 +
+                        selector.count { it == '.' || it == '[' } * 100 +
                         selector.split(SELECTOR_SEPARATOR).count { it.firstOrNull()?.isLetter() == true }
                     add(Rule(evaluator, specificity, values))
                 }
@@ -74,6 +75,8 @@ internal class BookCss(stylesheets: List<String>) {
         val RULE = Regex("""(?:^|(?<=\}))\s*([^{}]+)\{([^{}]*)\}""")
         const val COMPOUND = """(?:[a-zA-Z][\w-]*|\*)?(?:[.#][\w-]+)*"""
         val SELECTOR = Regex("""(?=.+)$COMPOUND(?:(?:\s*>\s*|\s+)$COMPOUND){0,3}""")
+        const val FB2_COMPOUND = """$COMPOUND(?:\[name\s*=\s*(?:"[\w -]+"|'[\w -]+'|[\w-]+)\])?"""
+        val FB2_SELECTOR = Regex("""(?=.+)$FB2_COMPOUND(?:(?:\s*>\s*|\s+)$FB2_COMPOUND){0,3}""")
         val SELECTOR_SEPARATOR = Regex("""[\s>]+""")
         val IMPORTANT = Regex("""!\s*important\s*$""", RegexOption.IGNORE_CASE)
         val VALUE = Regex("""[\p{L}\p{N}\s._%#,'"+()/\-]+""")

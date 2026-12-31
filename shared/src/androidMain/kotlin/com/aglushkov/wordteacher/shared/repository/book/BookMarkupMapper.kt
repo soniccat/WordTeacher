@@ -19,12 +19,12 @@ internal class BookMarkupMapper(
     private val css = BookCss(stylesheets)
     private var elementId = 0L
     private var nodeCount = 0
-    private var paragraph: Paragraph? = null
+    private var paragraph: BookParagraph? = null
     private val pendingAnchors = linkedSetOf("")
     private val seenAnchors = hashSetOf("")
     private val headings = mutableListOf<BookHeading>()
     private val listNumbers = IdentityHashMap<Element, Int>()
-    private val writer = ChunkWriter(section, sink)
+    private val writer = BookChunkWriter(section, sink)
 
     fun map(body: Element): List<BookHeading> {
         val root = body.ownerDocument() ?: body
@@ -38,7 +38,7 @@ internal class BookMarkupMapper(
     }
 
     private fun visit(
-        node: Node, root: Element, contexts: List<BookBlockContext>, inline: List<Inline>,
+        node: Node, root: Element, contexts: List<BookBlockContext>, inline: List<BookInline>,
         whiteSpace: String?, depth: Int,
     ) {
         job?.ensureActive()
@@ -79,7 +79,7 @@ internal class BookMarkupMapper(
             "br" -> append("\n", contexts, inline, "pre")
             "hr" -> {
                 val block = obtain(nextContexts)
-                acceptAnchors(block)
+                block.acceptAnchors(pendingAnchors)
                 flushParagraph()
             }
             "img", "image", "svg" -> {
@@ -91,7 +91,7 @@ internal class BookMarkupMapper(
                 val alt = node.attr("alt").ifBlank { node.attr("aria-label") }.ifBlank {
                     if (tag == "svg") node.selectFirst("title")?.text().orEmpty() else ""
                 }.take(1024)
-                val image = Inline(elementId, "img", attributes + mapOf("alt" to alt) +
+                val image = BookInline(elementId, "img", attributes + mapOf("alt" to alt) +
                     (resourceKey?.let { mapOf("assetId" to it) } ?: emptyMap()), styles)
                 append("\uFFFC", nextContexts, inline + image, mode)
             }
@@ -99,7 +99,7 @@ internal class BookMarkupMapper(
                 val link = node.attr("href").takeIf { tag == "a" && it.isNotBlank() && it.length <= 2048 }
                     ?.let { bookLink(section.resourceKey, it) }
                 val nextInline = if (!isBlock && (tag in INLINE || link != null || styles.isNotEmpty() || attributes.isNotEmpty())) {
-                    inline + Inline(elementId, tag, attributes, styles, link)
+                    inline + BookInline(elementId, tag, attributes, styles, link)
                 } else inline
                 for (child in node.childNodes()) visit(child, root, nextContexts, nextInline, mode, depth + 1)
             }
@@ -107,41 +107,15 @@ internal class BookMarkupMapper(
         if (isBlock) flushParagraph()
     }
 
-    private fun append(raw: String, contexts: List<BookBlockContext>, inline: List<Inline>, whiteSpace: String?) {
+    private fun append(raw: String, contexts: List<BookBlockContext>, inline: List<BookInline>, whiteSpace: String?) {
         val block = obtain(contexts)
-        val text = block.text
-        val preserve = whiteSpace in PRESERVE_SPACE
-        var spanStart = -1
-        for (character in raw) {
-            if (!preserve && (character == ' ' || character == '\t' || character == '\n' ||
-                    character == '\r' || character == '\u000c')
-            ) {
-                if (whiteSpace == "pre-line" && character == '\n') {
-                    block.spacePending = false
-                } else {
-                    block.spacePending = text.isNotEmpty() && text.last() != '\n'
-                    continue
-                }
-            }
-            if (block.spacePending && character != '\n') text.append(' ')
-            block.spacePending = false
-            acceptAnchors(block)
-            if (spanStart < 0) spanStart = text.length
-            text.append(character)
-        }
-        if (spanStart >= 0) block.addSpans(inline, spanStart, text.length)
+        block.append(raw, inline, whiteSpace, pendingAnchors)
     }
 
-    private fun obtain(contexts: List<BookBlockContext>): Paragraph {
+    private fun obtain(contexts: List<BookBlockContext>): BookParagraph {
         paragraph?.let { return it }
         val context = contexts.lastOrNull() ?: BookBlockContext(++elementId, "p")
-        return Paragraph(context, contexts.dropLast(1)).also { paragraph = it }
-    }
-
-    private fun acceptAnchors(block: Paragraph) {
-        if (pendingAnchors.isEmpty()) return
-        pendingAnchors.forEach { block.anchors.add(it to block.text.length) }
-        pendingAnchors.clear()
+        return BookParagraph(context, contexts.dropLast(1)).also { paragraph = it }
     }
 
     private fun flushParagraph() {
@@ -168,114 +142,6 @@ internal class BookMarkupMapper(
         }
     }
 
-    private data class Inline(
-        val id: Long, val tag: String, val attributes: Map<String, String>, val styles: Map<String, String>,
-        val link: BookLink? = null,
-    )
-
-    private class Paragraph(val context: BookBlockContext, val ancestors: List<BookBlockContext>) {
-        val text = StringBuilder()
-        val anchors = mutableListOf<Pair<String, Int>>()
-        val spans = mutableMapOf<Long, MutableList<BookSpan>>()
-        var spacePending = false
-
-        fun addSpans(inline: List<Inline>, start: Int, end: Int) {
-            for (frame in inline) {
-                val ranges = spans.getOrPut(frame.id) { mutableListOf() }
-                val last = ranges.lastOrNull()
-                if (last != null && last.end == start) {
-                    ranges[ranges.lastIndex] = last.copy(end = end)
-                } else {
-                    ranges.add(BookSpan(start, end, frame.tag, frame.attributes, frame.styles, frame.link))
-                }
-            }
-        }
-    }
-
-    private class ChunkWriter(private val section: BookSection, private val sink: BookImportSink) {
-        private var index = 0L
-        private val text = StringBuilder()
-        private val blocks = mutableListOf<BookBlock>()
-        private val spans = mutableListOf<BookSpan>()
-        private val anchors = mutableListOf<BookAnchor>()
-
-        fun append(paragraph: Paragraph) {
-            val content = paragraph.text
-            if (blocks.size >= 24 || spans.size >= 512 ||
-                (text.isNotEmpty() && text.length + 1 + content.length > MAX_BOOK_CHUNK_LENGTH)
-            ) flush()
-
-            val orderedSpans = paragraph.spans.values.flatten().sortedBy { it.start }
-            var nextSpan = 0
-            var nextAnchor = 0
-            val activeSpans = mutableListOf<BookSpan>()
-            var start = 0
-            do {
-                val end = chunkEnd(content, start, minOf(content.length, start + MAX_BOOK_CHUNK_LENGTH))
-                if (text.isNotEmpty()) text.append('\n')
-                val destination = text.length
-                text.append(content, start, end)
-                val context = paragraph.context
-                blocks.add(BookBlock(destination, text.length, context.tag, context.elementId, context.attributes,
-                    context.styles, paragraph.ancestors, start > 0, end < content.length))
-
-                while (nextSpan < orderedSpans.size && orderedSpans[nextSpan].start < end) {
-                    activeSpans.add(orderedSpans[nextSpan++])
-                }
-                for (span in activeSpans) {
-                    spans.add(span.copy(start = destination + maxOf(span.start, start) - start,
-                        end = destination + minOf(span.end, end) - start))
-                }
-                activeSpans.removeAll { it.end <= end }
-
-                while (nextAnchor < paragraph.anchors.size) {
-                    val (fragment, offset) = paragraph.anchors[nextAnchor]
-                    if (offset >= end && end < content.length) break
-                    anchor(fragment, destination + offset - start)
-                    nextAnchor++
-                }
-                start = end
-                if (start < content.length) flush()
-            } while (start < content.length)
-        }
-
-        fun finish(pending: Set<String>) {
-            pending.forEach { anchor(it, text.length) }
-            if (blocks.isNotEmpty() || anchors.isNotEmpty() || index == 0L) flush()
-        }
-
-        private fun anchor(fragmentId: String, offset: Int) {
-            anchors.add(BookAnchor(BookTarget(section.resourceKey, fragmentId), BookLocator(section.id, index, offset)))
-        }
-
-        private fun flush() {
-            sink.chunk(BookChunk(section.id, index++, text.toString(), BookStyle(blocks.toList(), spans.toList())),
-                anchors.toList())
-            text.clear()
-            blocks.clear()
-            spans.clear()
-            anchors.clear()
-        }
-
-        private fun chunkEnd(text: CharSequence, start: Int, end: Int): Int {
-            if (end == text.length) return end
-            val floor = maxOf(start + 1, end - 1024)
-            for (index in end downTo floor) {
-                val previous = text[index - 1]
-                if (previous == '\n' || (previous == ' ' && index > 1 && text[index - 2] in ".!?")) return index
-            }
-            for (index in end downTo floor) {
-                if (text[index - 1] == ' ') return index
-            }
-            var boundary = end
-            while (boundary > start + 1 && (text[boundary].isLowSurrogate() ||
-                    text[boundary] == '\u200d' || text[boundary - 1] == '\u200d' ||
-                    Character.getType(Character.codePointAt(text, boundary)) in COMBINING_MARKS)
-            ) boundary--
-            return if (text[boundary].isLowSurrogate()) boundary - 1 else boundary
-        }
-    }
-
     private companion object {
         val IGNORED = setOf("script", "style", "link", "iframe", "embed", "object", "form", "input",
             "button", "audio", "video", "canvas", "noscript", "template")
@@ -286,9 +152,6 @@ internal class BookMarkupMapper(
             "q", "cite", "ruby", "rb", "rt", "rp", "sup", "sub", "small", "mark", "abbr", "bdi", "bdo")
         val ATTRIBUTES = listOf("lang", "xml:lang", "dir", "role", "epub:type", "title", "start", "value",
             "type", "reversed", "colspan", "rowspan", "scope", "width", "height")
-        val PRESERVE_SPACE = setOf("pre", "pre-wrap", "break-spaces")
         val BLOCK_DISPLAY = setOf("block", "list-item", "table", "table-row", "table-cell")
-        val COMBINING_MARKS = setOf(Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(),
-            Character.ENCLOSING_MARK.toInt())
     }
 }

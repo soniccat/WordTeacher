@@ -407,7 +407,10 @@ class MainActivity : AppCompatActivity(), Router {
                         },
                         modifier = Modifier.padding(innerPadding),
                         onImportBook = {
-                            bookPicker.launch(arrayOf("application/epub+zip", "application/octet-stream", "application/zip", "*/*"))
+                            bookPicker.launch(arrayOf(
+                                "application/epub+zip", "application/x-fictionbook+xml", "application/fb2+xml",
+                                "application/octet-stream", "application/zip", "*/*",
+                            ))
                         },
                         bookCover = { book ->
                             BookImage(book.coverAssetId, null, { id -> appComponent().bookRepository().asset(book.id, id) },

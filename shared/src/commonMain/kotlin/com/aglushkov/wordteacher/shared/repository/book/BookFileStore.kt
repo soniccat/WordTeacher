@@ -21,9 +21,13 @@ internal class BookFileStore(private val fs: FileSystem, root: Path) {
 
     fun createStage(): String = uuid4().toString().also { fs.createDirectories(staging / it) }
 
-    fun stagedSource(key: String) = staging / key / "source.epub"
+    fun stagedSource(key: String) = staging / key / "source"
 
-    fun original(key: String) = bookDirectory(key) / "source.epub"
+    fun original(key: String): Path {
+        val directory = bookDirectory(key)
+        val source = directory / "source"
+        return if (fs.exists(source)) source else directory / "source.epub"
+    }
 
     fun asset(bookKey: String, fileKey: String): Path {
         require(keyPattern.matches(fileKey))

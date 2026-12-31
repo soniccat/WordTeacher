@@ -124,7 +124,7 @@ class BookDatabase internal constructor(private val db: MainDB) {
         for ((chunk, anchors) in chunks) {
             val style = json.encodeToString(chunk.style)
             if (style.length > 200_000) {
-                throw BookImportException(BookImportException.Reason.LIMIT_EXCEEDED, "An EPUB chunk has too much styling")
+                throw BookImportException(BookImportException.Reason.LIMIT_EXCEEDED, "A book chunk has too much styling")
             }
             queries.insertChunk(DBBookChunk(bookId, chunk.sectionId, chunk.index, chunk.text,
                 chunk.text.length.toLong(), style))

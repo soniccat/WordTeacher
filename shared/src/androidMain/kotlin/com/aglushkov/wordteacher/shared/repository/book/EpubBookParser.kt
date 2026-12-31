@@ -1,7 +1,5 @@
 package com.aglushkov.wordteacher.shared.repository.book
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import com.aglushkov.wordteacher.shared.model.BookMetadata
 import com.aglushkov.wordteacher.shared.model.BookNavigationKind
 import com.aglushkov.wordteacher.shared.model.BookNavigationProvenance
@@ -34,7 +32,6 @@ import org.readium.r2.shared.util.http.HttpTry
 import org.readium.r2.shared.util.mediatype.MediaType
 import org.readium.r2.streamer.parser.epub.EpubParser
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
@@ -115,8 +112,8 @@ internal class EpubBookParser : BookParser {
                 val (key, link) = entry
                 val mime = checkNotNull(link.mediaType).toString()
                 val staged = sink.asset(key, key, mime) { archive.source(key) }
-                if (key == coverKey && mime.substringBefore(';') in BITMAP_COVER_TYPES) {
-                    coverId = makeThumbnail(staged, sink) ?: key
+                if (key == coverKey && mime.substringBefore(';') in BOOK_BITMAP_TYPES) {
+                    coverId = makeBookThumbnail(staged, sink) ?: key
                 }
                 sink.progress(0.25f * (index + 1) / assetResources.size)
             }
@@ -244,37 +241,8 @@ internal class EpubBookParser : BookParser {
         return Styles(keys, css)
     }
 
-    private suspend fun makeThumbnail(path: Path, sink: BookImportSink): String? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(path.toString(), bounds)
-        val largest = maxOf(bounds.outWidth, bounds.outHeight)
-        if (minOf(bounds.outWidth, bounds.outHeight) < 1 || largest > 65_536) return null
-        var sample = 1
-        while (largest / sample > 768) sample *= 2
-        val bitmap = BitmapFactory.decodeFile(path.toString(), BitmapFactory.Options().apply { inSampleSize = sample })
-            ?: return null
-        try {
-            val scale = minOf(1f, 256f / maxOf(bitmap.width, bitmap.height))
-            val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
-            val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
-            val thumbnail = Bitmap.createScaledBitmap(bitmap, width, height, true)
-            try {
-                val bytes = ByteArrayOutputStream()
-                if (!thumbnail.compress(Bitmap.CompressFormat.PNG, 100, bytes)) return null
-                sink.asset(THUMBNAIL_ID, null, "image/png", width, height) { Buffer().write(bytes.toByteArray()) }
-                return THUMBNAIL_ID
-            } finally {
-                if (thumbnail != bitmap) thumbnail.recycle()
-            }
-        } finally {
-            bitmap.recycle()
-        }
-    }
-
     private companion object {
         const val MAX_NAV_BYTES = 2L * 1024 * 1024
-        const val THUMBNAIL_ID = "\u0000cover"
-        val BITMAP_COVER_TYPES = setOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp")
         val FORMAT = Format(FormatSpecification(Specification.Zip, Specification.Epub), MediaType.EPUB, FileExtension("epub"))
 
         fun Link.key() = url().localKey()

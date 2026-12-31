@@ -16,7 +16,8 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
     private val files = BookFileStore(fileSystem, appFiles / "books")
     val books = BookRepository(database, files)
     val imports = BookImportRepository(
-        database, files, EpubFormatDetector(), mapOf(BookFormat.EPUB to EpubBookParser()),
+        database, files, AndroidBookFormatDetector(),
+        mapOf(BookFormat.EPUB to EpubBookParser(), BookFormat.FB2 to Fb2BookParser()),
         BookUrlLoader(HttpClient(OkHttp) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
@@ -25,7 +26,7 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
             }
         }),
         timeSource,
-        EpubDownloadDiscovery(fileSystem),
+        AndroidBookDownloadDiscovery(fileSystem),
     )
 }
 

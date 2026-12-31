@@ -1,13 +1,10 @@
 package com.aglushkov.wordteacher.shared.repository.book
 
 import android.net.Uri
-import com.aglushkov.wordteacher.shared.model.BookFormat
 import com.aglushkov.wordteacher.shared.model.BookLink
 import com.aglushkov.wordteacher.shared.model.BookTarget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
-import okio.FileSystem
-import okio.Path
 import okio.Source
 import okio.buffer
 import okio.source
@@ -24,7 +21,6 @@ import java.io.ByteArrayInputStream
 import java.io.FilterInputStream
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
-import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 private const val EPUB_MIME = "application/epub+zip"
@@ -36,26 +32,11 @@ private const val MAX_XML_BYTES = 2L * 1024 * 1024
 internal const val MAX_XHTML_BYTES = 8L * 1024 * 1024
 internal const val MAX_MARKUP_DEPTH = 96
 
-internal class EpubFormatDetector : BookFormatDetector {
-    override fun detect(path: Path): BookFormat {
-        if (!FileSystem.SYSTEM.source(path).buffer().use {
-                it.request(2) && it.readByte() == 0x50.toByte() && it.readByte() == 0x4b.toByte()
-            }
-        ) {
-            throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, "Expected an EPUB archive")
-        }
-        try {
-            ZipFile(path.toFile()).use { zip ->
-                val mimetype = zip.getEntry("mimetype")
-                val declaredEpub = mimetype?.size == EPUB_MIME.length.toLong() &&
-                    zip.getInputStream(mimetype).use { it.source().buffer().readUtf8(EPUB_MIME.length.toLong()) } == EPUB_MIME
-                if (declaredEpub || zip.getEntry("META-INF/container.xml") != null) return BookFormat.EPUB
-            }
-        } catch (error: ZipException) {
-            throw BookImportException(BookImportException.Reason.CORRUPT, "Invalid EPUB archive", error)
-        }
-        throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, "The ZIP is not an EPUB publication")
-    }
+internal fun ZipFile.isEpub(): Boolean {
+    val mimetype = getEntry("mimetype")
+    return getEntry("META-INF/container.xml") != null ||
+        (mimetype?.size == EPUB_MIME.length.toLong() &&
+            getInputStream(mimetype).use { it.source().buffer().readUtf8(EPUB_MIME.length.toLong()) } == EPUB_MIME)
 }
 
 internal class EpubArchive(private val zip: ZipFile, private val job: Job?) {
@@ -71,7 +52,7 @@ internal class EpubArchive(private val zip: ZipFile, private val job: Job?) {
             job?.ensureActive()
             if (++entryCount > MAX_ENTRIES) epubLimit("Too many EPUB resources")
             val name = entry.name.trimEnd('/')
-            if (!validKey(name)) corruptEpub("Invalid EPUB archive path")
+            if (!isBookArchivePath(name)) corruptEpub("Invalid EPUB archive path")
             if (entry.isDirectory) continue
             if (entry.size !in 0..MAX_ENTRY_BYTES) epubLimit("An EPUB resource exceeds the size limit")
             total += entry.size
@@ -286,10 +267,10 @@ private fun normalizeKey(directory: String, path: String): String? {
             else -> parts.add(segment)
         }
     }
-    return parts.joinToString("/").takeIf(::validKey)
+    return parts.joinToString("/").takeIf(::isBookArchivePath)
 }
 
-private fun validKey(path: String): Boolean =
+internal fun isBookArchivePath(path: String): Boolean =
     path.length in 1..1024 && path.none { it == '\\' || it == ':' || it.isISOControl() } &&
         path.split('/').none { it.isEmpty() || it == "." || it == ".." }
 

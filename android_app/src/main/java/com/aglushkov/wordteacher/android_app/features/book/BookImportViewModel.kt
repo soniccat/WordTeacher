@@ -126,7 +126,7 @@ internal class BookImportViewModel(
                 throw error
             } catch (error: Exception) {
                 val cause = if (kind == Kind.FILE) {
-                    BookImportException(BookImportException.Reason.FILE_ACCESS, "Could not open the selected EPUB", error)
+                    BookImportException(BookImportException.Reason.FILE_ACCESS, "Could not open the selected book", error)
                 } else error
                 status.value = Resource.Error(cause)
             }

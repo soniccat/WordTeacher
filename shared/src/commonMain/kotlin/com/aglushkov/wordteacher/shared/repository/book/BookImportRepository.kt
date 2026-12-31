@@ -135,7 +135,8 @@ class BookImportRepository internal constructor(
             )
             progress(0.35f)
             val fallbackTitle = (source as? BookImportSource.File)?.displayName
-                ?.substringBeforeLast('.')?.takeIf { it.isNotBlank() } ?: "Untitled book"
+                ?.let { if (it.endsWith(".fb2.zip", true)) it.dropLast(8) else it.substringBeforeLast('.') }
+                ?.takeIf { it.isNotBlank() } ?: "Untitled book"
             val cover = parser.parse(path, fallbackTitle, sink)
             sink.finish()
             currentCoroutineContext().ensureActive()

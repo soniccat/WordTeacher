@@ -195,7 +195,7 @@
     <string name="cardset_json_import_check">Check</string>
     <string name="cardset_json_import_enrich">Enrich</string>
     <string name="library_title">Library</string>
-    <string name="library_empty">Add an article or import an EPUB to start reading.</string>
+    <string name="library_empty">Add an article or import a book to start reading.</string>
     <string name="library_add">Add to library</string>
     <string name="library_add_article">Add article</string>
     <string name="library_import_file">Import book from file</string>
@@ -224,15 +224,15 @@
     <string name="book_link_unavailable">This link could not be opened.</string>
     <string name="book_define">Look up word</string>
     <string name="book_image">Book image</string>
-    <string name="book_import">Import EPUB</string>
+    <string name="book_import">Import book</string>
     <string name="book_checking_link">Checking link…</string>
     <string name="book_import_loading">Importing book…</string>
-    <string name="book_import_format_error">This file is not an EPUB.</string>
+    <string name="book_import_format_error">Choose an EPUB, FB2, or FB2.ZIP file.</string>
     <string name="book_import_layout_error">This EPUB uses fixed pages.</string>
     <string name="book_import_protection_error">This EPUB is protected.</string>
-    <string name="book_import_corrupt_error">This EPUB is damaged or incomplete.</string>
-    <string name="book_import_limit_error">This EPUB exceeds the import limits.</string>
+    <string name="book_import_corrupt_error">This book file is damaged or incomplete.</string>
+    <string name="book_import_limit_error">This book exceeds the import limits.</string>
     <string name="book_import_network_error">Could not download the book. If the site requires sign-in, download it in your browser and import the file.</string>
     <string name="book_import_file_error">Could not read the file. Choose it again from Files.</string>
-    <string name="book_download_links">EPUB downloads</string>
+    <string name="book_download_links">Book downloads</string>
 </resources>
