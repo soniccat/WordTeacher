@@ -8,6 +8,8 @@ import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.model.*
 import com.aglushkov.wordteacher.shared.repository.db.AppDatabase
 import com.aglushkov.wordteacher.shared.repository.db.BookDatabase
+import io.ktor.http.ContentType
+import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -32,12 +34,12 @@ class BookImportRepository internal constructor(
 ) {
     private val books = database.books
 
-    fun import(source: BookImportSource): Flow<Resource<Long>> = runImport { progress ->
-        (importLocked(source, discoverDownloads = false, progress) as BookUrlImportResult.Imported).bookId
+    fun import(source: BookImportSource, encoding: BookTextEncoding? = null): Flow<Resource<Long>> = runImport { progress ->
+        (importLocked(source, discoverDownloads = false, encoding, progress) as BookUrlImportResult.Imported).bookId
     }
 
-    fun importSharedUrl(url: String): Flow<Resource<BookUrlImportResult>> = runImport { progress ->
-        importLocked(BookImportSource.Url(url), discoverDownloads = true, progress)
+    fun importSharedUrl(url: String, encoding: BookTextEncoding? = null): Flow<Resource<BookUrlImportResult>> = runImport { progress ->
+        importLocked(BookImportSource.Url(url), discoverDownloads = true, encoding, progress)
     }
 
     private fun <T> runImport(load: suspend (suspend (Float) -> Unit) -> T): Flow<Resource<T>> = flow<Resource<T>> {
@@ -79,13 +81,13 @@ class BookImportRepository internal constructor(
     }
 
     private suspend fun importLocked(
-        source: BookImportSource, discoverDownloads: Boolean, progress: suspend (Float) -> Unit,
+        source: BookImportSource, discoverDownloads: Boolean, encoding: BookTextEncoding?, progress: suspend (Float) -> Unit,
     ): BookUrlImportResult {
         val key = files.createStage()
         var pendingId: Long? = null
         try {
             val path = files.stagedSource(key)
-            val fingerprint: String
+            val sourceHash: String
             val sourceKind: BookSourceKind
             val sourceLabel: String?
             var download: BookDownloadResponse? = null
@@ -93,7 +95,7 @@ class BookImportRepository internal constructor(
                 is BookImportSource.File -> {
                     sourceKind = BookSourceKind.FILE
                     sourceLabel = source.displayName
-                    fingerprint = try {
+                    sourceHash = try {
                         files.stageFile(path, source.open())
                     } catch (error: CancellationException) {
                         throw error
@@ -106,24 +108,33 @@ class BookImportRepository internal constructor(
                 is BookImportSource.Url -> {
                     sourceKind = BookSourceKind.URL
                     sourceLabel = source.url
-                    fingerprint = files.writeSource(path) { output ->
+                    sourceHash = files.writeSource(path) { output ->
                         download = urlLoader.load(source.url, output) { fraction -> fraction?.let { progress(0.35f * it) } }
                     }
                 }
             }
-            val duplicate = books.existingBook(fingerprint)
-            if (duplicate != null) {
-                files.discardStage(key)
-                return BookUrlImportResult.Imported(duplicate)
-            }
+            val file = source as? BookImportSource.File
+            val url = source as? BookImportSource.Url
+            val displayName = (file?.displayName ?: download?.attachmentName ?: url?.suggestedName ?: download?.displayName)
+                ?.substringAfterLast('/')?.substringAfterLast('\\')
+            val originalName = url?.url?.let { Url(it).segments.lastOrNull() }
+            val hints = BookSourceHints(displayName, file?.contentType ?: download?.contentType,
+                download != null, url?.suggestedContentType, originalName)
             val format = try {
-                detector.detect(path)
+                detector.detect(path, hints)
             } catch (error: BookImportException) {
                 val response = download
                 if (!discoverDownloads || response == null || error.reason != BookImportException.Reason.UNSUPPORTED_FORMAT) throw error
                 val links = downloadDiscovery.find(path, response.url, response.contentType) ?: throw error
                 files.discardStage(key)
                 return BookUrlImportResult.WebPage(links)
+            }
+            val isText = format == BookFormat.TXT || format == BookFormat.MARKDOWN
+            val fingerprint = if (isText) "${format.name}:$sourceHash" else sourceHash
+            val duplicate = books.existingBook(fingerprint)
+            if (duplicate != null) {
+                files.discardStage(key)
+                return BookUrlImportResult.Imported(duplicate)
             }
             val parser = parsers[format]
                 ?: throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, "Unsupported book format")
@@ -134,10 +145,13 @@ class BookImportRepository internal constructor(
                 }, onProgress = { fraction -> progress(0.35f + 0.64f * (fraction ?: 0f)) },
             )
             progress(0.35f)
-            val fallbackTitle = (source as? BookImportSource.File)?.displayName
+            val fallbackTitle = displayName
                 ?.let { if (it.endsWith(".fb2.zip", true)) it.dropLast(8) else it.substringBeforeLast('.') }
-                ?.takeIf { it.isNotBlank() } ?: "Untitled book"
-            val cover = parser.parse(path, fallbackTitle, sink)
+                ?.trim()?.takeIf { it.isNotBlank() }?.take(512) ?: "Untitled book"
+            val charsetName = encoding?.charsetName ?: hints.contentType?.let {
+                runCatching { ContentType.parse(it).parameter("charset") }.getOrNull()
+            }
+            val cover = parser.parse(path, BookParseOptions(fallbackTitle, charsetName), sink)
             sink.finish()
             currentCoroutineContext().ensureActive()
             files.promote(key)

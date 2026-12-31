@@ -23,9 +23,9 @@ private const val MAX_FB2_ELEMENTS = 500_000
 private const val MAX_FB2_STYLES = 256 * 1024
 
 internal class Fb2BookParser : BookParser {
-    override suspend fun parse(path: Path, fallbackTitle: String, sink: BookImportSink): String? {
+    override suspend fun parse(path: Path, options: BookParseOptions, sink: BookImportSink): String? {
         val job = currentCoroutineContext()[Job]
-        val handler = Fb2Document(fallbackTitle, sink, job, Fb2Assets(path))
+        val handler = Fb2Document(options.fallbackTitle, sink, job, Fb2Assets(path))
         try {
             readFb2Source(path, job) { input ->
                 // Pass a Reader so Android also honors legacy encodings declared by the book.

@@ -3,6 +3,8 @@ package com.aglushkov.wordteacher.shared.repository.book
 import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
+import io.ktor.http.ContentDisposition
+import io.ktor.http.HttpHeaders
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.contentLength
@@ -12,7 +14,12 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import okio.BufferedSink
 
-internal data class BookDownloadResponse(val url: String, val contentType: String?)
+internal data class BookDownloadResponse(
+    val url: String,
+    val contentType: String?,
+    val displayName: String?,
+    val attachmentName: String?,
+)
 
 internal class BookUrlLoader(private val client: HttpClient) {
     suspend fun load(url: String, output: BufferedSink, progress: suspend (Float?) -> Unit): BookDownloadResponse {
@@ -50,7 +57,12 @@ internal class BookUrlLoader(private val client: HttpClient) {
                 if (expected != null && size != expected) {
                     throw BookImportException(BookImportException.Reason.NETWORK, "Incomplete book download")
                 }
-                BookDownloadResponse(response.call.request.url.toString(), response.contentType()?.toString())
+                val finalUrl = response.call.request.url
+                val filename = response.headers[HttpHeaders.ContentDisposition]?.let {
+                    runCatching { ContentDisposition.parse(it).parameter(ContentDisposition.Parameters.FileName) }.getOrNull()
+                }
+                BookDownloadResponse(finalUrl.toString(), response.contentType()?.toString(),
+                    finalUrl.segments.lastOrNull(), filename?.takeIf { it.isNotBlank() })
             }
         } catch (error: CancellationException) {
             throw error

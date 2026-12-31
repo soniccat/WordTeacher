@@ -227,7 +227,10 @@
     <string name="book_import">Import book</string>
     <string name="book_checking_link">Checking link…</string>
     <string name="book_import_loading">Importing book…</string>
-    <string name="book_import_format_error">Choose an EPUB, FB2, or FB2.ZIP file.</string>
+    <string name="book_import_format_error">Choose an EPUB, FB2, FB2.ZIP, TXT, MD, or MARKDOWN file.</string>
+    <string name="book_import_encoding_error">Could not read the text encoding. Choose an encoding to try again.</string>
+    <string name="book_encoding_windows_1251">Windows-1251 (Cyrillic)</string>
+    <string name="book_encoding_windows_1252">Windows-1252 (Western European)</string>
     <string name="book_import_layout_error">This EPUB uses fixed pages.</string>
     <string name="book_import_protection_error">This EPUB is protected.</string>
     <string name="book_import_corrupt_error">This book file is damaged or incomplete.</string>

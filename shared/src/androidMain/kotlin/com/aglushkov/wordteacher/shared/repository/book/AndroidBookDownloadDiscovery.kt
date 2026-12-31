@@ -10,13 +10,11 @@ import java.nio.charset.Charset
 
 internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) : BookDownloadDiscovery {
     override fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>? {
+        val mime = bookMime(contentType)
+        if (mime !in BOOK_HTML_MIME_TYPES && !hasHtmlStart(path)) return null
         val markup = fileSystem.source(path).buffer().use {
             it.readByteArray(minOf(fileSystem.metadata(path).size ?: 0L, 512L * 1024))
         }
-        val mime = contentType?.substringBefore(';')?.trim()?.lowercase()
-        val signature = markup.copyOfRange(0, minOf(markup.size, 4096)).decodeToString().trimStart('\uFEFF', ' ', '\t', '\r', '\n')
-        if (mime !in setOf("text/html", "application/xhtml+xml") && !HTML_START.containsMatchIn(signature)) return null
-
         val charset = contentType?.substringAfter("charset=", "")?.substringBefore(';')?.trim()?.trim('"')
             ?.takeIf { it.isNotBlank() }?.let { runCatching { Charset.forName(it).name() }.getOrNull() }
         val document = Jsoup.parse(markup.inputStream(), charset, url, Parser.htmlParser().setMaxDepth(64))
@@ -30,14 +28,17 @@ internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) 
                 return@mapNotNull null
             }
             if (uri.scheme?.lowercase() !in setOf("https", "http") || uri.host == null || uri.userInfo != null) return@mapNotNull null
-            val mimeType = element.attr("type").substringBefore(';').trim().lowercase()
-            if (mimeType !in BOOK_MIME_TYPES && !isBookName(element.attr("download")) &&
+            val mimeType = bookMime(element.attr("type"))
+            val textName = element.attr("download").takeIf { textBookFormat(it, null) != null }
+                ?: uri.path?.substringAfterLast('/')?.takeIf { textBookFormat(it, null) != null }
+            val textType = mimeType?.takeIf { textBookFormat(null, it) != null }
+            if (mimeType !in BOOK_MIME_TYPES && textType == null && textName == null && !isBookName(element.attr("download")) &&
                 !isBookName(uri.path.orEmpty())
             ) return@mapNotNull null
             val label = element.text().ifBlank { element.attr("title") }.ifBlank {
                 uri.path?.substringAfterLast('/').orEmpty()
             }.take(200).ifBlank { checkNotNull(uri.host) }
-            BookDownloadLink(uri.toASCIIString(), label)
+            BookDownloadLink(uri.toASCIIString(), label, textName?.take(512), textType)
         }.distinctBy { it.url }.take(24).toList()
     }
 
@@ -49,6 +50,5 @@ internal class AndroidBookDownloadDiscovery(private val fileSystem: FileSystem) 
         val BOOK_EXTENSIONS = listOf(".epub", ".fb2", ".fb2.zip")
         fun isBookName(name: String) = BOOK_EXTENSIONS.any { name.endsWith(it, ignoreCase = true) }
 
-        val HTML_START = Regex("""^(?:<!doctype\s+html\b|<html\b|<head\b|<body\b)""", RegexOption.IGNORE_CASE)
     }
 }

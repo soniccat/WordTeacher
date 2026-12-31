@@ -190,7 +190,8 @@ class TextActionActivity: AppCompatActivity() {
                     color = MaterialTheme.colors.background
                 ) {
                     if (sharedBookUrl != null && !showArticle) {
-                        SharedBookImportUI(importState, bookImport::addArticle, bookImport::retry, bookImport::download) {
+                        SharedBookImportUI(importState, bookImport::addArticle, bookImport::retry,
+                            bookImport::retryWithEncoding, bookImport::download) {
                             bookImport.clear()
                             finish()
                         }

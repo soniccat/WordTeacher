@@ -14,9 +14,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.aglushkov.wordteacher.android_app.helper.resolveFileName
 import com.aglushkov.wordteacher.shared.general.resource.RESOURCE_UNDEFINED_PROGRESS
 import com.aglushkov.wordteacher.shared.general.resource.Resource
+import com.aglushkov.wordteacher.shared.repository.book.BookDownloadLink
 import com.aglushkov.wordteacher.shared.repository.book.BookImportException
 import com.aglushkov.wordteacher.shared.repository.book.BookImportRepository
 import com.aglushkov.wordteacher.shared.repository.book.BookImportSource
+import com.aglushkov.wordteacher.shared.repository.book.BookTextEncoding
 import com.aglushkov.wordteacher.shared.repository.book.BookUrlImportResult
 import com.aglushkov.wordteacher.shared.repository.book.bookImportSource
 import kotlinx.coroutines.CancellationException
@@ -84,17 +86,28 @@ internal class BookImportViewModel(
         savedStateHandle[SHOW_ARTICLE] = true
     }
 
-    fun download(url: String) = begin(Kind.DOWNLOAD, url)
+    fun download(link: BookDownloadLink) {
+        savedStateHandle[DOWNLOAD_NAME] = link.suggestedName
+        savedStateHandle[DOWNLOAD_TYPE] = link.suggestedContentType
+        begin(Kind.DOWNLOAD, link.url)
+    }
 
     private fun begin(kind: Kind, source: String) {
+        savedStateHandle.remove<String>(ENCODING)
         savedStateHandle[KIND] = kind.name
         savedStateHandle[SOURCE] = source
+        retry()
+    }
+
+    fun retryWithEncoding(encoding: BookTextEncoding) {
+        savedStateHandle[ENCODING] = encoding.name
         retry()
     }
 
     fun retry() {
         val kind = savedStateHandle.get<String>(KIND)?.let(Kind::valueOf) ?: return
         val source = savedStateHandle.get<String>(SOURCE) ?: return
+        val encoding = savedStateHandle.get<String>(ENCODING)?.let(BookTextEncoding::valueOf)
         job?.cancel()
         status.value = Resource.Loading(progress = RESOURCE_UNDEFINED_PROGRESS)
         job = viewModelScope.launch {
@@ -105,12 +118,15 @@ internal class BookImportViewModel(
                         val file = withContext(Dispatchers.IO) {
                             context.contentResolver.bookImportSource(uri, context.resolveFileName(uri))
                         }
-                        repository.import(file)
+                        repository.import(file, encoding)
                             .map { result -> result.map<BookUrlImportResult> { it?.let(BookUrlImportResult::Imported) } }
                     }
-                    Kind.SHARED_URL -> repository.importSharedUrl(source)
-                    Kind.DOWNLOAD -> repository.import(BookImportSource.Url(source))
-                        .map { result -> result.map<BookUrlImportResult> { it?.let(BookUrlImportResult::Imported) } }
+                    Kind.SHARED_URL -> repository.importSharedUrl(source, encoding)
+                    Kind.DOWNLOAD -> {
+                        val download = BookImportSource.Url(source, savedStateHandle[DOWNLOAD_NAME], savedStateHandle[DOWNLOAD_TYPE])
+                        repository.import(download, encoding)
+                            .map { result -> result.map<BookUrlImportResult> { it?.let(BookUrlImportResult::Imported) } }
+                    }
                 }
                 flow.collect { result ->
                     val imported = result.data() as? BookUrlImportResult.Imported
@@ -139,6 +155,9 @@ internal class BookImportViewModel(
         savedStateHandle.remove<String>(KIND)
         savedStateHandle.remove<String>(SOURCE)
         savedStateHandle.remove<Long>(RESULT)
+        savedStateHandle.remove<String>(ENCODING)
+        savedStateHandle.remove<String>(DOWNLOAD_NAME)
+        savedStateHandle.remove<String>(DOWNLOAD_TYPE)
         releaseGrant()
         status.value = Resource.Uninitialized()
     }
@@ -157,6 +176,9 @@ internal class BookImportViewModel(
     private companion object {
         const val KIND = "epubImportKind"
         const val SOURCE = "epubImportSource"
+        const val ENCODING = "bookImportEncoding"
+        const val DOWNLOAD_NAME = "bookDownloadName"
+        const val DOWNLOAD_TYPE = "bookDownloadType"
         const val OWNED_GRANT = "epubImportGrant"
         const val RESULT = "epubImportResult"
         const val SHARED_URL = "epubSharedUrl"

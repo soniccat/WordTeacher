@@ -377,6 +377,142 @@ class BookImportTest {
     }
 
     @Test
+    fun streamsPlainTextWithBomParagraphsChapterNavigationAndPageBreaks() = runBlocking {
+        val (repositories, _) = setup()
+        val longLine = "x".repeat(MAX_BOOK_CHUNK_LENGTH - 1) + "😀" + "y".repeat(MAX_BOOK_CHUNK_LENGTH * 3)
+        val text = "Chapter 1: Arrival\r\n\r\n\tIndented\r\nSecond line\r\n\u000cChapter 2\r\n$longLine"
+        val bytes = byteArrayOf(0xff.toByte(), 0xfe.toByte()) + text.toByteArray(Charsets.UTF_16LE)
+        val id = loaded(repositories.imports.import(file(bytes, "Notes.TXT")).last())
+        val book = assertNotNull(repositories.books.open(id))
+        assertEquals(BookFormat.TXT, book.format)
+        assertEquals("Notes", book.metadata.title)
+        assertEquals(listOf("Chapter 1: Arrival", "Chapter 2"), book.navigation.map { it.label })
+        val section = book.sections.single()
+        val chunks = repositories.books.loadChunks(id, section.id, 0, section.chunkCount.toInt())
+        assertTrue(chunks.first().text.contains("\n\n\tIndented\nSecond line"))
+        assertTrue(chunks.any { chunk -> chunk.style.blocks.any { it.attributes["pageBreak"] == "true" } })
+        val chapter = assertNotNull(book.navigation.last().locator)
+        assertTrue(chunks[chapter.chunkIndex.toInt()].text.substring(chapter.utf16Offset).startsWith("Chapter 2"))
+        assertEquals(longLine, chunks.flatMap { chunk ->
+            chunk.style.blocks.filter { it.continuedFromPrevious || it.continuesInNext }.map {
+                chunk.text.substring(it.start, it.end)
+            }
+        }.joinToString(""))
+        assertTrue(chunks.all {
+            it.text.length <= MAX_BOOK_CHUNK_LENGTH && it.text.lastOrNull()?.isHighSurrogate() != true
+        })
+    }
+
+    @Test
+    fun retriesTextWithAnExplicitLegacyEncodingAndLeavesItsOutlineEmpty() = runBlocking {
+        val (repositories, database) = setup()
+        val source = file("Привет, мир!".toByteArray(Charset.forName("windows-1251")), "hello.txt")
+        val rejected = repositories.imports.import(source).last() as Resource.Error
+        assertEquals(BookImportException.Reason.TEXT_ENCODING, (rejected.throwable as BookImportException).reason)
+        assertTrue(database.books.pending().isEmpty())
+        val id = loaded(repositories.imports.import(source, BookTextEncoding.WINDOWS_1251).last())
+        val book = assertNotNull(repositories.books.open(id))
+        assertTrue(book.navigation.isEmpty())
+        assertEquals("Привет, мир!", repositories.books.loadChunks(id, book.sections.single().id, 0, 1).single().text)
+    }
+
+    @Test
+    fun mapsMarkdownStructureAndResolvesDuplicateHeadingSlugs() = runBlocking {
+        val (repositories, _) = setup()
+        val markdown = """
+            # Start
+
+            Jump to [second topic](#topic-1). [Unsafe](javascript:alert%281%29)
+
+            ## Topic
+
+            > A *quote* with **strong** and `inline code`.
+
+            3. First item
+            4. Second item
+
+            ~~~kotlin
+              val x = 1
+            ~~~
+
+            ---
+
+            ## Topic
+
+            ![A sketch](missing.png)
+
+            <script>inert()</script>
+        """.trimIndent()
+        val bytes = markdown.encodeToByteArray()
+        val id = loaded(repositories.imports.import(file(bytes, "Guide.MARKDOWN")).last())
+        val book = assertNotNull(repositories.books.open(id))
+        assertEquals(BookFormat.MARKDOWN, book.format)
+        assertEquals(listOf("Start", "Topic", "Topic"), book.navigation.map { it.label })
+        assertEquals(listOf(null, book.navigation.first().id, book.navigation.first().id), book.navigation.map { it.parentId })
+        assertEquals(listOf("start", "topic", "topic-1"), book.navigation.map { it.target?.fragmentId })
+        val section = book.sections.single()
+        val chunks = repositories.books.loadChunks(id, section.id, 0, section.chunkCount.toInt())
+        val links = chunks.flatMap { it.style.spans }.mapNotNull { it.link }
+        assertEquals(book.navigation.last().locator, repositories.books.resolve(id, assertNotNull(links.single().target)))
+        assertTrue(chunks.flatMap { it.style.spans }.map { it.tag }.containsAll(listOf("em", "strong", "code", "image-alt")))
+        val blocks = chunks.flatMap { it.style.blocks }
+        assertTrue(blocks.any { block -> block.ancestors.any { it.tag == "blockquote" } })
+        assertEquals(listOf("3", "4"), blocks.mapNotNull { block ->
+            block.ancestors.firstNotNullOfOrNull { it.attributes["listNumber"] }
+        })
+        assertTrue(blocks.any { it.tag == "pre" })
+        assertTrue(blocks.any { it.tag == "hr" })
+        assertTrue(chunks.any { it.text.contains("  val x = 1") })
+        assertTrue(chunks.any { it.text.contains("A sketch") && it.text.contains("<script>inert()</script>") })
+        val textId = loaded(repositories.imports.import(file(bytes, "Guide.txt")).last())
+        assertTrue(textId != id)
+        assertEquals(BookFormat.TXT, repositories.books.open(textId)?.format)
+    }
+
+    @Test
+    fun discoversTextDownloadsAndUsesTheFinalResponseHints() = runBlocking<Unit> {
+        val (repositories, _) = setup()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        fun page(path: String, type: String, bytes: ByteArray, disposition: String? = null) {
+            server.createContext(path) { exchange ->
+                exchange.responseHeaders.add("Content-Type", type)
+                disposition?.let { exchange.responseHeaders.add("Content-Disposition", it) }
+                exchange.sendResponseHeaders(200, bytes.size.toLong())
+                exchange.responseBody.use { it.write(bytes) }
+            }
+        }
+        page("/landing.md", "text/plain", """
+            <!doctype html><html><body>
+                <a href="/fetch" download="guide.md">Markdown guide</a>
+                <a href="/plain" type="text/plain">Text guide</a>
+            </body></html>
+        """.trimIndent().encodeToByteArray())
+        page("/fetch", "application/octet-stream", "# Chapter\n\nA guide.".encodeToByteArray())
+        page("/plain", "application/octet-stream; charset=windows-1252",
+            "Café".toByteArray(Charset.forName("windows-1252")), "attachment; filename=\"Plain.txt\"")
+        server.start()
+        try {
+            val root = "http://127.0.0.1:" + server.address.port
+            val landing = loaded(repositories.imports.importSharedUrl("$root/landing.md").last()) as BookUrlImportResult.WebPage
+            assertEquals(listOf("Markdown guide", "Text guide"), landing.downloads.map { it.label })
+            val link = landing.downloads.first()
+            val markdownId = loaded(repositories.imports.import(
+                BookImportSource.Url(link.url, link.suggestedName, link.suggestedContentType)
+            ).last())
+            val markdownBook = assertNotNull(repositories.books.open(markdownId))
+            assertEquals(BookFormat.MARKDOWN, markdownBook.format)
+            assertEquals("guide", markdownBook.metadata.title)
+            val plainId = loaded(repositories.imports.import(BookImportSource.Url(landing.downloads.last().url)).last())
+            val plain = assertNotNull(repositories.books.open(plainId))
+            assertEquals(BookFormat.TXT, plain.format)
+            assertEquals("Plain", plain.metadata.title)
+            assertEquals("Café", repositories.books.loadChunks(plainId, plain.sections.single().id, 0, 1).single().text)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun rejectsInvalidFb2AndLeavesNoPendingBooks() = runBlocking<Unit> {
         val (repositories, database) = setup()
         val fb2 = """<FictionBook xmlns="$FB2_NAMESPACE"><body><section><p>Book</p></section></body></FictionBook>"""
@@ -414,7 +550,8 @@ class BookImportTest {
         return AndroidBookRepositories(database, FileSystem.SYSTEM, folder.root.toOkioPath(), time) to database
     }
 
-    private fun file(bytes: ByteArray) = BookImportSource.File("mislabelled.bin") { Buffer().write(bytes) }
+    private fun file(bytes: ByteArray, name: String = "mislabelled.bin") =
+        BookImportSource.File(name) { Buffer().write(bytes) }
 
     private fun <T> loaded(result: Resource<T>): T {
         result.throwable()?.let { throw it }

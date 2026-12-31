@@ -18,37 +18,13 @@ import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
-import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 internal const val FB2_NAMESPACE = "http://www.gribuser.ru/xml/fictionbook/2.0"
 internal const val FB2_XLINK = "http://www.w3.org/1999/xlink"
 internal const val FB2_XML = "http://www.w3.org/XML/1998/namespace"
 
-internal class AndroidBookFormatDetector : BookFormatDetector {
-    override fun detect(path: Path): BookFormat {
-        if (!isBookZip(path)) {
-            if (path.toFile().inputStream().use(::hasFb2Root)) return BookFormat.FB2
-            unsupportedBook("Expected an EPUB or FictionBook 2 file")
-        }
-        try {
-            ZipFile(path.toFile()).use { zip ->
-                if (zip.isEpub()) return BookFormat.EPUB
-                val entry = zip.fb2Entry()
-                if (entry != null && zip.getInputStream(entry).use(::hasFb2Root)) return BookFormat.FB2
-            }
-        } catch (error: ZipException) {
-            throw BookImportException(BookImportException.Reason.CORRUPT, "Invalid book archive", error)
-        }
-        unsupportedBook("The ZIP does not contain a FictionBook 2 or EPUB publication")
-    }
-}
-
-internal fun isBookZip(path: Path): Boolean = path.toFile().inputStream().use {
-    it.read() == 0x50 && it.read() == 0x4b
-}
-
-private fun ZipFile.fb2Entry(): ZipEntry? {
+internal fun ZipFile.fb2Entry(): ZipEntry? {
     val entries = entries().asSequence().take(4097).toList()
     if (entries.size > 4096) fb2Limit("Too many files in the FictionBook ZIP")
     val files = entries.filterNot { it.isDirectory }
@@ -95,7 +71,7 @@ internal fun readFb2Source(path: Path, job: Job?, consume: (InputStream) -> Unit
     }
 }
 
-private fun hasFb2Root(input: InputStream): Boolean {
+internal fun hasFb2Root(input: InputStream): Boolean {
     // Limit identification to the document prologue, including when input is an HTML landing page.
     val prefix = input.source().buffer().use {
         it.request(64L * 1024)
@@ -161,5 +137,5 @@ internal fun corruptFb2(message: String, cause: Throwable? = null): Nothing =
 internal fun fb2Limit(message: String): Nothing =
     throw BookImportException(BookImportException.Reason.LIMIT_EXCEEDED, message)
 
-private fun unsupportedBook(message: String): Nothing =
+internal fun unsupportedBook(message: String): Nothing =
     throw BookImportException(BookImportException.Reason.UNSUPPORTED_FORMAT, message)

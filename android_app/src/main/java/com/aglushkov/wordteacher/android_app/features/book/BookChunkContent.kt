@@ -148,6 +148,7 @@ private fun BookBlockText(
     val palette = MaterialTheme.colors
     val isHeading = block.tag.length == 2 && block.tag[0] == 'h' && block.tag[1] in '1'..'6'
     val listItem = block.ancestors.lastOrNull { it.tag == "li" }
+    val listIndent = (block.ancestors.count { it.tag == "li" } - 1).coerceIn(0, 6) * 16
     val raw = chunk.text.substring(block.start, block.end)
     val inherited = remember(block) {
         block.ancestors.fold(emptyMap<String, String>()) { styles, parent -> styles + parent.styles } + block.styles
@@ -240,13 +241,14 @@ private fun BookBlockText(
     val paddingTop = if (block.continuedFromPrevious) 0.dp else if (isHeading) 18.dp else 4.dp
     val paddingBottom = if (block.continuesInNext) 0.dp else 6.dp
     val listTag = listItem?.tag ?: block.tag
-    val marker = if (listTag == "li" && !block.continuedFromPrevious) {
+    val marker = if (listTag == "li" && !block.continuedFromPrevious && block.attributes["hideListMarker"] != "true") {
         (listItem?.attributes ?: block.attributes)["listNumber"]?.let { "$it." }
             ?: if (block.ancestors.any { it.tag == "ul" }) "•" else null
     } else null
 
     Row(
-        Modifier.fillMaxWidth().padding(top = paddingTop, bottom = paddingBottom, start = if (isQuote) 16.dp else 0.dp),
+        Modifier.fillMaxWidth().padding(top = paddingTop, bottom = paddingBottom,
+            start = (listIndent + if (isQuote) 16 else 0).dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         marker?.let { Text(it, style = style) }

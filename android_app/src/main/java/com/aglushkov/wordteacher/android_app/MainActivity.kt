@@ -232,7 +232,7 @@ class MainActivity : AppCompatActivity(), Router {
                 ) {
                     mainUI()
                     dialogUI()
-                    BookImportDialog(importState, bookImport::clear, bookImport::retry)
+                    BookImportDialog(importState, bookImport::clear, bookImport::retry, bookImport::retryWithEncoding)
                 }
 
                 SnackbarUI()
@@ -409,6 +409,7 @@ class MainActivity : AppCompatActivity(), Router {
                         onImportBook = {
                             bookPicker.launch(arrayOf(
                                 "application/epub+zip", "application/x-fictionbook+xml", "application/fb2+xml",
+                                "text/plain", "text/markdown", "text/x-markdown",
                                 "application/octet-stream", "application/zip", "*/*",
                             ))
                         },

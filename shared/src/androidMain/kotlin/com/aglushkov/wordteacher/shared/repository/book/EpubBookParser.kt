@@ -42,11 +42,11 @@ internal class EpubBookParser : BookParser {
             Try.failure(HttpError.IO(IOException("Remote EPUB resources are disabled")))
     })
 
-    override suspend fun parse(path: Path, fallbackTitle: String, sink: BookImportSink): String? {
+    override suspend fun parse(path: Path, options: BookParseOptions, sink: BookImportSink): String? {
         val job = currentCoroutineContext()[Job]
         try {
             return ZipFile(path.toFile()).use { zip ->
-                parseArchive(EpubArchive(zip, job), fallbackTitle, sink, job)
+                parseArchive(EpubArchive(zip, job), options.fallbackTitle, sink, job)
             }
         } catch (error: ZipException) {
             corruptEpub("Invalid EPUB archive", error)

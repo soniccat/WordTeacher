@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.aglushkov.wordteacher.shared.general.resource.Resource
 import com.aglushkov.wordteacher.shared.repository.book.BookDownloadLink
 import com.aglushkov.wordteacher.shared.repository.book.BookImportException
+import com.aglushkov.wordteacher.shared.repository.book.BookTextEncoding
 import com.aglushkov.wordteacher.shared.repository.book.BookUrlImportResult
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.*
@@ -20,12 +21,13 @@ internal fun BookImportDialog(
     state: Resource<BookUrlImportResult>,
     onCancel: () -> Unit,
     onRetry: () -> Unit,
+    onRetryWithEncoding: (BookTextEncoding) -> Unit,
 ) {
     if (state !is Resource.Loading && state !is Resource.Error) return
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(Res.string.book_import)) },
-        text = { BookImportStatus(state) },
+        text = { BookImportStatus(state, onRetryWithEncoding) },
         confirmButton = {
             if (state is Resource.Error && state.canTryAgain) {
                 TextButton(onClick = onRetry) { Text(stringResource(Res.string.library_retry)) }
@@ -40,7 +42,8 @@ internal fun SharedBookImportUI(
     state: Resource<BookUrlImportResult>,
     onAddArticle: () -> Unit,
     onRetry: () -> Unit,
-    onDownload: (String) -> Unit,
+    onRetryWithEncoding: (BookTextEncoding) -> Unit,
+    onDownload: (BookDownloadLink) -> Unit,
     onCancel: () -> Unit,
 ) {
     val page = state.data() as? BookUrlImportResult.WebPage
@@ -54,7 +57,7 @@ internal fun SharedBookImportUI(
             if (page != null) {
                 DownloadList(page.downloads, onDownload, Modifier.weight(1f, fill = false))
             } else {
-                BookImportStatus(state, checking = state.progress() < 0.35f)
+                BookImportStatus(state, onRetryWithEncoding, checking = state.progress() < 0.35f)
             }
             Row(
                 Modifier.fillMaxWidth(),
@@ -74,11 +77,11 @@ internal fun SharedBookImportUI(
 }
 
 @Composable
-private fun DownloadList(downloads: List<BookDownloadLink>, onDownload: (String) -> Unit, modifier: Modifier) {
+private fun DownloadList(downloads: List<BookDownloadLink>, onDownload: (BookDownloadLink) -> Unit, modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth()) {
         item { Text(stringResource(Res.string.book_download_links), style = MaterialTheme.typography.subtitle1) }
         items(downloads, key = { it.url }) { link ->
-            TextButton(onClick = { onDownload(link.url) }, Modifier.fillMaxWidth()) {
+            TextButton(onClick = { onDownload(link) }, Modifier.fillMaxWidth()) {
                 Text(link.label, Modifier.fillMaxWidth())
             }
         }
@@ -86,23 +89,42 @@ private fun DownloadList(downloads: List<BookDownloadLink>, onDownload: (String)
 }
 
 @Composable
-private fun BookImportStatus(state: Resource<BookUrlImportResult>, checking: Boolean = false) {
+private fun BookImportStatus(
+    state: Resource<BookUrlImportResult>,
+    onRetryWithEncoding: (BookTextEncoding) -> Unit,
+    checking: Boolean = false,
+) {
     when (state) {
         is Resource.Loading -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(if (checking) Res.string.book_checking_link else Res.string.book_import_loading))
             if (state.progress >= 0f) LinearProgressIndicator(state.progress, Modifier.fillMaxWidth())
             else LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        is Resource.Error -> Text(stringResource(when ((state.throwable as? BookImportException)?.reason) {
-            BookImportException.Reason.UNSUPPORTED_FORMAT -> Res.string.book_import_format_error
-            BookImportException.Reason.FIXED_LAYOUT -> Res.string.book_import_layout_error
-            BookImportException.Reason.PROTECTED -> Res.string.book_import_protection_error
-            BookImportException.Reason.CORRUPT -> Res.string.book_import_corrupt_error
-            BookImportException.Reason.LIMIT_EXCEEDED -> Res.string.book_import_limit_error
-            BookImportException.Reason.NETWORK -> Res.string.book_import_network_error
-            BookImportException.Reason.FILE_ACCESS -> Res.string.book_import_file_error
-            null -> Res.string.error_default
-        }))
+        is Resource.Error -> when ((state.throwable as? BookImportException)?.reason) {
+            BookImportException.Reason.TEXT_ENCODING -> Column {
+                Text(stringResource(Res.string.book_import_encoding_error))
+                for (encoding in BookTextEncoding.entries) {
+                    val label = when (encoding) {
+                        BookTextEncoding.WINDOWS_1251 -> Res.string.book_encoding_windows_1251
+                        BookTextEncoding.WINDOWS_1252 -> Res.string.book_encoding_windows_1252
+                    }
+                    TextButton(onClick = { onRetryWithEncoding(encoding) }) { Text(stringResource(label)) }
+                }
+            }
+            else -> Text(stringResource(bookImportErrorMessage(state.throwable as? BookImportException)))
+        }
         else -> Unit
     }
+}
+
+private fun bookImportErrorMessage(error: BookImportException?) = when (error?.reason) {
+    BookImportException.Reason.UNSUPPORTED_FORMAT -> Res.string.book_import_format_error
+    BookImportException.Reason.FIXED_LAYOUT -> Res.string.book_import_layout_error
+    BookImportException.Reason.PROTECTED -> Res.string.book_import_protection_error
+    BookImportException.Reason.CORRUPT -> Res.string.book_import_corrupt_error
+    BookImportException.Reason.TEXT_ENCODING -> Res.string.book_import_encoding_error
+    BookImportException.Reason.LIMIT_EXCEEDED -> Res.string.book_import_limit_error
+    BookImportException.Reason.NETWORK -> Res.string.book_import_network_error
+    BookImportException.Reason.FILE_ACCESS -> Res.string.book_import_file_error
+    null -> Res.string.error_default
 }

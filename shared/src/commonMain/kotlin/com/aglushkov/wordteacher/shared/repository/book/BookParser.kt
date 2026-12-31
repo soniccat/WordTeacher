@@ -14,10 +14,15 @@ import okio.Source
 sealed interface BookImportSource {
     class File(
         val displayName: String?,
+        val contentType: String? = null,
         val open: suspend () -> Source,
     ) : BookImportSource
 
-    data class Url(val url: String) : BookImportSource
+    data class Url(
+        val url: String,
+        val suggestedName: String? = null,
+        val suggestedContentType: String? = null,
+    ) : BookImportSource
 }
 
 sealed interface BookUrlImportResult {
@@ -25,7 +30,17 @@ sealed interface BookUrlImportResult {
     data class WebPage(val downloads: List<BookDownloadLink>) : BookUrlImportResult
 }
 
-data class BookDownloadLink(val url: String, val label: String)
+data class BookDownloadLink(
+    val url: String,
+    val label: String,
+    val suggestedName: String? = null,
+    val suggestedContentType: String? = null,
+)
+
+enum class BookTextEncoding(val charsetName: String) {
+    WINDOWS_1251("windows-1251"),
+    WINDOWS_1252("windows-1252"),
+}
 
 internal fun interface BookDownloadDiscovery {
     fun find(path: Path, url: String, contentType: String?): List<BookDownloadLink>?
@@ -36,7 +51,9 @@ class BookImportException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
-    enum class Reason { UNSUPPORTED_FORMAT, FIXED_LAYOUT, PROTECTED, CORRUPT, LIMIT_EXCEEDED, NETWORK, FILE_ACCESS }
+    enum class Reason {
+        UNSUPPORTED_FORMAT, FIXED_LAYOUT, PROTECTED, CORRUPT, TEXT_ENCODING, LIMIT_EXCEEDED, NETWORK, FILE_ACCESS
+    }
 }
 
 internal const val BOOK_CONTENT_VERSION = 1L
@@ -44,11 +61,21 @@ internal const val BOOK_STYLE_VERSION = 1L
 internal const val MAX_BOOK_CHUNK_LENGTH = 8 * 1024
 
 internal fun interface BookFormatDetector {
-    fun detect(path: Path): BookFormat
+    fun detect(path: Path, hints: BookSourceHints): BookFormat
 }
 
+internal data class BookSourceHints(
+    val displayName: String?,
+    val contentType: String?,
+    val isDownload: Boolean,
+    val suggestedContentType: String? = null,
+    val originalName: String? = null,
+)
+
+internal data class BookParseOptions(val fallbackTitle: String, val charsetName: String?)
+
 internal interface BookParser {
-    suspend fun parse(path: Path, fallbackTitle: String, sink: BookImportSink): String?
+    suspend fun parse(path: Path, options: BookParseOptions, sink: BookImportSink): String?
 }
 
 internal interface BookImportSink {

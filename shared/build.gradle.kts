@@ -106,6 +106,7 @@ kotlin {
                 implementation(libs.sqlDelightAndroidDriver)
                 implementation(libs.readiumShared)
                 implementation(libs.readiumStreamer)
+                implementation(libs.commonmark)
                 api(libs.androidx.activity.compose)
                 api(libs.appmetrica)
                 api(libs.ktorOkHttp)

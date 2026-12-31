@@ -17,7 +17,12 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
     val books = BookRepository(database, files)
     val imports = BookImportRepository(
         database, files, AndroidBookFormatDetector(),
-        mapOf(BookFormat.EPUB to EpubBookParser(), BookFormat.FB2 to Fb2BookParser()),
+        mapOf(
+            BookFormat.EPUB to EpubBookParser(),
+            BookFormat.FB2 to Fb2BookParser(),
+            BookFormat.TXT to PlainTextBookParser(),
+            BookFormat.MARKDOWN to MarkdownBookParser(),
+        ),
         BookUrlLoader(HttpClient(OkHttp) {
             install(HttpTimeout) {
                 connectTimeoutMillis = 15_000
@@ -32,7 +37,8 @@ class AndroidBookRepositories(database: AppDatabase, fileSystem: FileSystem, app
 
 fun ContentResolver.bookImportSource(uri: Uri, displayName: String? = null): BookImportSource.File {
     require(uri.scheme == ContentResolver.SCHEME_CONTENT || uri.scheme == ContentResolver.SCHEME_FILE)
-    return BookImportSource.File(displayName) {
+    val contentType = runCatching { getType(uri) }.getOrNull()
+    return BookImportSource.File(displayName, contentType) {
         openInputStream(uri)?.source()
             ?: throw BookImportException(BookImportException.Reason.FILE_ACCESS, "Could not open the selected book")
     }

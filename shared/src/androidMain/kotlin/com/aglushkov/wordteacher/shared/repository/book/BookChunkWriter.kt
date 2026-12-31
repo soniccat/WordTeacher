@@ -82,7 +82,7 @@ internal class BookChunkWriter(
     fun append(paragraph: BookParagraph, continued: Boolean = false, continues: Boolean = false) {
         val content = paragraph.text
         if (blocks.size >= 24 || spans.size >= 512 ||
-            (text.isNotEmpty() && text.length + 1 + content.length > MAX_BOOK_CHUNK_LENGTH)
+            (blocks.isNotEmpty() && text.length + 1 + content.length > MAX_BOOK_CHUNK_LENGTH)
         ) flush()
 
         val orderedSpans = paragraph.spans.values.flatten().sortedBy { it.start }
@@ -92,7 +92,7 @@ internal class BookChunkWriter(
         var start = 0
         do {
             val end = chunkEnd(content, start, minOf(content.length, start + MAX_BOOK_CHUNK_LENGTH))
-            if (text.isNotEmpty()) text.append('\n')
+            if (blocks.isNotEmpty()) text.append('\n')
             val destination = text.length
             text.append(content, start, end)
             val context = paragraph.context
