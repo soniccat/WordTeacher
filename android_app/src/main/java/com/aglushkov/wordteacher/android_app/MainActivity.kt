@@ -3,6 +3,7 @@ package com.aglushkov.wordteacher.android_app
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.ReportDrawnWhen
@@ -12,33 +13,43 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AppBarDefaults.TopAppBarElevation
 import androidx.compose.material.BottomNavigation
 import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.Icon
-import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.aglushkov.wordteacher.shared.compose.ComposeAppTheme
@@ -85,6 +96,8 @@ import com.aglushkov.wordteacher.shared.general.SnackbarUI
 import com.aglushkov.wordteacher.shared.general.resource.StringResourceWrapper
 import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.slideFromRight
+import com.aglushkov.wordteacher.shared.general.views.windowInsetsLeft
+import com.aglushkov.wordteacher.shared.general.views.windowInsetsRightPadding
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsVerticalPadding
 import wordteacher.shared.generated.resources.Res
 import com.arkivanov.decompose.defaultComponentContext
@@ -109,7 +122,7 @@ import wordteacher.shared.generated.resources.tab_learning
 import wordteacher.shared.generated.resources.tab_settings
 
 class MainActivity : AppCompatActivity(), Router {
-    private val bottomBarTabs = listOf(
+    private val navigationTabs = listOf(
         ScreenTab.Dashboard,
         ScreenTab.Articles,
         ScreenTab.CardSets,
@@ -308,14 +321,48 @@ class MainActivity : AppCompatActivity(), Router {
         }
     }
 
-    @OptIn(ExperimentalFoundationApi::class)
     @Composable
     private fun TabsUI(component: TabDecomposeComponent) {
+        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.Absolute.Left,
+        ) {
+            if (isLandscape) {
+                NavigationRailUI(component)
+            }
+
+            val contentInsets = if (isLandscape) {
+                // The rail already accounts for the left inset.
+                Modifier
+                    .consumeWindowInsets(windowInsetsLeft())
+                    .windowInsetsRightPadding()
+            } else {
+                Modifier
+            }
+            TabsScaffold(
+                component = component,
+                modifier = Modifier.weight(1f).then(contentInsets),
+                showBottomBar = !isLandscape,
+            )
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun TabsScaffold(
+        component: TabDecomposeComponent,
+        modifier: Modifier,
+        showBottomBar: Boolean,
+    ) {
         Scaffold(
+            modifier = modifier,
             bottomBar = {
-                Column {
-                    BarDivider()
-                    BottomNavigationBarUI(component)
+                if (showBottomBar) {
+                    Column {
+                        BarDivider()
+                        BottomNavigationBarUI(component)
+                    }
                 }
             }
         ) { innerPadding ->
@@ -508,66 +555,102 @@ class MainActivity : AppCompatActivity(), Router {
 
     @Composable
     private fun BottomNavigationBarUI(component: TabDecomposeComponent) {
-        val childStack = component.childStack.subscribeAsState()
-        val activeChild by remember(childStack) {
-            derivedStateOf {
-                childStack.value.active
-            }
-        }
         BottomNavigation(
-            modifier = Modifier.requiredHeight(56.dp)
-                .semantics{
-                    testTagsAsResourceId = true
-                },
+            modifier = Modifier.requiredHeight(56.dp).semantics { testTagsAsResourceId = true },
             backgroundColor = MaterialTheme.colors.primary,
             elevation = TopAppBarElevation
         ) {
-            bottomBarTabs.forEachIndexed { index, tab ->
-                val isSelected = tab.decomposeChildConfigClass == activeChild.configuration::class.java
-                val color = if (isSelected) {
-                    LocalExtendedColors.current.bottomBarSelectedText
-                } else {
-                    LocalExtendedColors.current.bottomBarText
-                }
+            NavigationItems(component) { selected, onClick, icon, label, modifier ->
                 BottomNavigationItem(
-                    selected = isSelected,
-                    onClick = {
-                        when (tab) {
-                            is ScreenTab.Dashboard -> component.openDashboard()
-                            is ScreenTab.Definitions -> component.openDefinitions()
-                            is ScreenTab.CardSets -> component.openCardSets()
-                            is ScreenTab.Articles -> component.openArticles()
-                            is ScreenTab.Settings -> component.openSettings()
-                        }
-                    },
-                    icon = {
-                        Icon(
-                            painter = painterResource(tab.iconRes),
-                            contentDescription = null,
-                            tint = color
-                        )
-                    },
-                    label = {
-                        Text(
-                            stringResource(tab.name),
-                            color = color,
-                            style = LocalAppTypography.current.bottomBarTitle,
-                        )
-                    },
-                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp)
-                        .run {
-                            if (isSelected) {
-                                background(
-                                    LocalExtendedColors.current.bottomBarSelectedBg,
-                                    shape = RoundedCornerShape(size = 8.dp),
-                                )
-                            } else {
-                                this
-                            }
-                        }
-                        .testTag("tab_$index")
+                    selected = selected,
+                    onClick = onClick,
+                    icon = icon,
+                    label = label,
+                    modifier = Modifier.padding(horizontal = 2.dp, vertical = 5.dp).then(modifier),
                 )
             }
+        }
+    }
+
+    @Composable
+    private fun NavigationRailUI(component: TabDecomposeComponent) {
+        Surface(
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+            color = MaterialTheme.colors.primary,
+            elevation = TopAppBarElevation,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .windowInsetsPadding(windowInsetsLeft())
+                    .width(80.dp)
+                    .selectableGroup()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                NavigationItems(component) { selected, onClick, icon, label, modifier ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .then(modifier)
+                            .selectable(selected = selected, onClick = onClick, role = Role.Tab)
+                            .padding(horizontal = 2.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    ) {
+                        icon()
+                        label()
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun NavigationItems(
+        component: TabDecomposeComponent,
+        item: @Composable (
+            selected: Boolean,
+            onClick: () -> Unit,
+            icon: @Composable () -> Unit,
+            label: @Composable () -> Unit,
+            modifier: Modifier,
+        ) -> Unit,
+    ) {
+        val childStack by component.childStack.subscribeAsState()
+        val colors = LocalExtendedColors.current
+        navigationTabs.forEachIndexed { index, tab ->
+            val selected = tab.decomposeChildConfigClass == childStack.active.configuration::class.java
+            val color = if (selected) colors.bottomBarSelectedText else colors.bottomBarText
+            val modifier = if (selected) {
+                Modifier.background(colors.bottomBarSelectedBg, RoundedCornerShape(8.dp))
+            } else {
+                Modifier
+            }
+            item(
+                selected,
+                {
+                    when (tab) {
+                        ScreenTab.Dashboard -> component.openDashboard()
+                        ScreenTab.Definitions -> component.openDefinitions()
+                        ScreenTab.CardSets -> component.openCardSets()
+                        ScreenTab.Articles -> component.openArticles()
+                        ScreenTab.Settings -> component.openSettings()
+                    }
+                },
+                { Icon(painterResource(tab.iconRes), contentDescription = null, tint = color) },
+                {
+                    Text(
+                        text = stringResource(tab.name),
+                        color = color,
+                        textAlign = TextAlign.Center,
+                        style = LocalAppTypography.current.bottomBarTitle,
+                    )
+                },
+                modifier.testTag("tab_$index"),
+            )
         }
     }
 
