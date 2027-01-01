@@ -67,6 +67,7 @@ import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
 import com.aglushkov.wordteacher.shared.general.views.redesign.BarDivider
 import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
 import com.aglushkov.wordteacher.shared.general.views.redesign.ContinueReadingButton
+import com.aglushkov.wordteacher.shared.general.views.redesign.CustomButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.FilterChip
 import com.aglushkov.wordteacher.shared.general.views.redesign.MoreButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.SectionPart
@@ -222,27 +223,13 @@ fun dashboardItem(
      }
 
     is DashboardOpenCardSetsItem -> {
-        Button(
-            onClick = {
-                vm.onOpenCardSetsClicked(item.tagIndex, item.tagName)
-            },
+        CustomButton(
+            StringResourceWrapper.String(Res.string.dashboard_open_cardsets).resolve(),
             modifier = Modifier.padding(
                 horizontal = LocalDimens.current.contentPadding
             ).heightIn(min = 28.dp),
-            contentPadding = PaddingValues(
-                start = 8.dp,
-                top = 4.dp,
-                end = 8.dp,
-                bottom = 4.dp
-            ),
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = MaterialTheme.colors.primarySurface
-            )
         ) {
-            Text(
-                StringResourceWrapper.String(Res.string.dashboard_open_cardsets).resolve(),
-                color = contentColorFor(MaterialTheme.colors.primarySurface)
-            )
+            vm.onOpenCardSetsClicked(item.tagIndex, item.tagName)
         }
     }
 
@@ -252,10 +239,10 @@ fun dashboardItem(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(item.errorText.resolve(), style = LocalAppTypography.current.settingsText)
-            Button(
-                onClick = { vm.onDashboardTryAgainClicked() },
+            CustomButton(
+                item.tryAgainActionText.resolve(),
             ) {
-                Text(text = item.tryAgainActionText.resolve())
+                vm.onDashboardTryAgainClicked()
             }
         }
     }

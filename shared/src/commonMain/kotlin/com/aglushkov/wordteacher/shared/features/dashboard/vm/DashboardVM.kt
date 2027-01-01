@@ -274,12 +274,9 @@ open class DashboardVMIMpl(
 
         val resultList = mutableListOf<BaseViewItem<*>>()
 
-        if (!prefs.isHintClosed(HintType.Introduction)) {
-            resultList.add(HintViewItem(HintType.Introduction))
-        }
-
-        val wereInitialHintsClosed = prefs.isHintClosed(HintType.DashboardArticles) &&
-                prefs.isHintClosed(HintType.DashboardCardSets)
+//        if (!prefs.isHintClosed(HintType.Introduction)) {
+//            resultList.add(HintViewItem(HintType.Introduction))
+//        }
 
         // ready to learn card sets
         cardSetsRes.data()?.filter {
@@ -295,7 +292,7 @@ open class DashboardVMIMpl(
                         isPrimary = true,
                     )
                 )
-                val needCardSetHint = wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersCardSets)
+                val needCardSetHint = !prefs.isHintClosed(HintType.DashboardUsersCardSets)
                 if (needCardSetHint) {
                     resultList.add(HintViewItem(HintType.DashboardUsersCardSets, SectionPartType.SectionPartMiddle, true))
                 }
@@ -329,7 +326,7 @@ open class DashboardVMIMpl(
                             withShadow = true,
                         )
                     )
-                    val needArticleHint = wereInitialHintsClosed && !prefs.isHintClosed(HintType.DashboardUsersArticles)
+                    val needArticleHint = !prefs.isHintClosed(HintType.DashboardUsersArticles)
                     if (needArticleHint) {
                         resultList.add(
                             HintViewItem(

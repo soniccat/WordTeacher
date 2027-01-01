@@ -47,6 +47,13 @@ fun MoreButton(
     modifier: Modifier = Modifier,
     text: String = stringResource(Res.string.show_more),
     onClick: () -> Unit,
+) = CustomButton(text, modifier, onClick)
+
+@Composable
+fun CustomButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Button(
         onClick = onClick,
@@ -59,12 +66,6 @@ fun MoreButton(
             color = LocalExtendedColors.current.buttonText,
             style = LocalAppTypography.current.buttonTitle,
         )
-//        Icon(
-//            painter = painterResource(Res.drawable.arrow_forward_16),
-//            contentDescription = null,
-//            modifier = Modifier.padding(start = 8.dp).size(16.dp),
-//            tint = MaterialTheme.colors.background,
-//        )
     }
 }
 
