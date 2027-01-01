@@ -22,6 +22,7 @@ import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetsVM
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CreateCardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.UpdateText
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.HintViewItem
@@ -237,7 +238,7 @@ private fun ShowSearchCardSets(
             CardSetSearchItemView(
                 item,
                 onClick = { vm.onSearchCardSetClicked(item) },
-                onAdded = { vm.onSearchCardSetAddClicked(item) }
+                onAdd = { vm.onSearchCardSetAddClicked(item) }
             )
         }
         else -> {
@@ -424,36 +425,45 @@ fun CardSetItemView(
 @Composable
 fun CardSetSearchItemView(
     item: RemoteCardSetViewItem,
+    modifier: Modifier = Modifier,
+    sectionPartType: SectionPartType = SectionPartType.SectionPartSingle,
     onClick: () -> Unit = {},
-    onAdded: (() -> Unit)? = null,
+    onAdd: (() -> Unit)? = null,
 ) {
-    CustomTextListItem(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (item.isRead) {0.5f} else {1.0f})
-            .clickable {
-                onClick()
+    SectionPart(
+        modifier = modifier.alpha(
+            if (item.isRead) 0.5f else 1.0f
+        ).padding(bottom = 8.dp),
+        sectionPartType,
+        onClick = onClick,
+    ) {
+        CustomTextListItem(
+            modifier = Modifier.fillMaxWidth(),
+            title = item.name,
+            subtitle = if (item.terms.isNotEmpty()) {
+                "${item.terms.size} words: " + item.terms.joinToString()
+            } else {
+                ""
             },
-        title = item.name,
-        subtitle = if (item.terms.isNotEmpty()) {
-            "${item.terms.size} words: " + item.terms.joinToString()
-        } else {
-            ""
-        },
-        trailing = onAdded?.let { onAdded ->
-            {
-                if (item.isLoading) {
-                    Box(modifier = Modifier.padding(LocalDimens.current.halfOfContentPadding).size(24.dp)) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    AddIcon(style = AddIconStyle.Medium) {
-                        onAdded()
+            trailing = onAdd?.let { onAdd ->
+                {
+                    if (item.isLoading) {
+                        Box(
+                            modifier = Modifier.padding(LocalDimens.current.halfOfContentPadding)
+                                .size(24.dp)
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    } else {
+                        AddIcon(style = AddIconStyle.Medium) {
+                            onAdd()
+                        }
                     }
                 }
-            }
-        }
-    )
+            },
+            contentPadding = CustomTextListItemVerticalPaddings(),
+        )
+    }
 }
 
 //@OptIn(ExperimentalAnimationApi::class, ExperimentalMaterialApi::class)

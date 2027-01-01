@@ -41,6 +41,7 @@ import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetItemView
 import com.aglushkov.wordteacher.shared.features.cardsets.views.CardSetSearchItemView
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.CardSetViewItem
 import com.aglushkov.wordteacher.shared.features.cardsets.vm.RemoteCardSetViewItem
+import com.aglushkov.wordteacher.shared.features.cardsets.vm.SectionPartType
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCardSetTagsViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardCategoriesViewItem
 import com.aglushkov.wordteacher.shared.features.dashboard.vm.DashboardExpandViewItem
@@ -59,6 +60,7 @@ import com.aglushkov.wordteacher.shared.general.resources.resolve
 import com.aglushkov.wordteacher.shared.general.settings.HintType
 import com.aglushkov.wordteacher.shared.general.toAnnotatedString
 import com.aglushkov.wordteacher.shared.general.views.CustomAnnotatedTextListItem
+import com.aglushkov.wordteacher.shared.general.views.CustomTextListItemVerticalPaddings
 import com.aglushkov.wordteacher.shared.general.views.redesign.DownloadForOfflineButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.HintView
 import com.aglushkov.wordteacher.shared.general.views.LoadingStatusView
@@ -67,6 +69,7 @@ import com.aglushkov.wordteacher.shared.general.views.redesign.CardSetProgress
 import com.aglushkov.wordteacher.shared.general.views.redesign.ContinueReadingButton
 import com.aglushkov.wordteacher.shared.general.views.redesign.FilterChip
 import com.aglushkov.wordteacher.shared.general.views.redesign.MoreButton
+import com.aglushkov.wordteacher.shared.general.views.redesign.SectionPart
 import com.aglushkov.wordteacher.shared.general.views.windowInsetsHorizontalPadding
 import org.jetbrains.compose.resources.stringResource
 import wordteacher.shared.generated.resources.Res
@@ -196,25 +199,11 @@ fun dashboardItem(
         }
     }
     is DashboardHeadlineViewItem -> {
-        CustomAnnotatedTextListItem(
-            modifier = modifier
-                .alpha(if (item.isRead) {0.5f} else {1.0f})
-                .clickable {
-                    vm.onHeadlineClicked(item)
-                }
-                    ,
-            trailing = {
-                DownloadForOfflineButton {
-                    vm.onAddHeadlineClicked(item)
-                }
-            },
-            title = item.title,
-            subtitle = item.description?.toAnnotatedString(
-                linkColor = MaterialTheme.colors.secondary,
-                onLinkClicked = { link ->
-                    vm.onLinkClicked(link)
-                }
-            ),
+        HeadlineUI(
+            item,
+            onClick = { vm.onHeadlineClicked(item) },
+            onActionClick = { vm.onAddHeadlineClicked(item) },
+            onLinkClick = { vm.onLinkClicked(it) }
         )
     }
     is DashboardExpandViewItem -> {
@@ -324,6 +313,36 @@ fun dashboardItem(
         Text(
             text = "unknown item $item",
             modifier = modifier
+        )
+    }
+}
+
+@Composable
+private fun HeadlineUI(
+    item: DashboardHeadlineViewItem,
+    modifier: Modifier = Modifier,
+    sectionPartType: SectionPartType = SectionPartType.SectionPartSingle,
+    onClick: () -> Unit,
+    onActionClick: () -> Unit,
+    onLinkClick: (String) -> Unit,
+) {
+    SectionPart(
+        modifier.alpha(
+            if (item.isRead) 0.5f else 1.0f
+        ).padding(bottom = 8.dp),
+        sectionPartType,
+        onClick = onClick,
+    ) {
+        CustomAnnotatedTextListItem(
+            trailing = {
+                DownloadForOfflineButton(onClick = onActionClick)
+            },
+            title = item.title,
+            subtitle = item.description?.toAnnotatedString(
+                linkColor = MaterialTheme.colors.secondary,
+                onLinkClicked = onLinkClick
+            ),
+            contentPadding = CustomTextListItemVerticalPaddings(),
         )
     }
 }

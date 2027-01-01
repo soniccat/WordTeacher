@@ -486,6 +486,7 @@ fun rememberSectionItemShape(
     return when(sectionType) {
         SectionPartType.SectionPartTop -> RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius)
         SectionPartType.SectionPartBottom -> RoundedCornerShape(bottomStart = cornerRadius, bottomEnd = cornerRadius)
+        SectionPartType.SectionPartSingle -> RoundedCornerShape(cornerRadius)
         else -> RectangleShape
     }
 }

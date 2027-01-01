@@ -59,12 +59,12 @@ fun MoreButton(
             color = LocalExtendedColors.current.buttonText,
             style = LocalAppTypography.current.buttonTitle,
         )
-        Icon(
-            painter = painterResource(Res.drawable.arrow_forward_16),
-            contentDescription = null,
-            modifier = Modifier.padding(start = 8.dp).size(16.dp),
-            tint = MaterialTheme.colors.background,
-        )
+//        Icon(
+//            painter = painterResource(Res.drawable.arrow_forward_16),
+//            contentDescription = null,
+//            modifier = Modifier.padding(start = 8.dp).size(16.dp),
+//            tint = MaterialTheme.colors.background,
+//        )
     }
 }
 
