@@ -46,6 +46,7 @@ fun SectionPart(
     borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 12.dp,
     withTopDivider: Boolean = false,
+    dividerColor: Color = LocalExtendedColors.current.listDivider,
     content: @Composable BoxScope.() -> Unit
 ) {
     val borderColor = if (isPrimary) {
@@ -68,7 +69,7 @@ fun SectionPart(
         borderWidth = borderWidth,
         cornerRadius,
         dividerColor = if (withTopDivider) {
-            borderColor
+            dividerColor
         } else {
             null
         },

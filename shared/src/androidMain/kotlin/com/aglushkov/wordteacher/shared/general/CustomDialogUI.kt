@@ -138,4 +138,4 @@ private fun findDialogWindow(): Window? {
     }
 }
 
-public val DarkWindowBackground = Color(0xFF434343)
+public val DarkWindowBackground = Color(0xFF103439)

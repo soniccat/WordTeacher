@@ -519,6 +519,7 @@ class MainActivity : AppCompatActivity(), Router {
                 .semantics{
                     testTagsAsResourceId = true
                 },
+            backgroundColor = MaterialTheme.colors.primary,
             elevation = TopAppBarElevation
         ) {
             bottomBarTabs.forEachIndexed { index, tab ->

@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
+import com.aglushkov.wordteacher.shared.compose.LocalExtendedColors
 import com.aglushkov.wordteacher.shared.general.views.redesign.Header
 import com.aglushkov.wordteacher.shared.features.articles.views.ArticleTitleView
 import com.aglushkov.wordteacher.shared.features.articles.vm.ArticleViewItem
@@ -102,6 +103,7 @@ fun DashboardUI(
                         style = LocalAppTypography.current.topbarTitle
                     )
                 },
+                backgroundColor = MaterialTheme.colors.primary,
             )
             BarDivider()
 

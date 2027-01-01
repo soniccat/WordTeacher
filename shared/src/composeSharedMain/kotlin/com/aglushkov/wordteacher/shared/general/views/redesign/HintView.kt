@@ -152,7 +152,7 @@ fun HintView(
                             isVisible = false
                         }
                         .padding(4.dp),
-                    tint = MaterialTheme.colors.onSurface.copy(alpha = 0.87f)
+                    tint = LocalExtendedColors.current.hintCloseColor //MaterialTheme.colors.onSurface.copy(alpha = 0.87f)
                 )
             }
         }
